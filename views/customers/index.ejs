@@ -15,15 +15,15 @@
         <% if (customers.length === 0) { %><tr><td colspan="6"><div class="empty-state"><div class="empty-ico"><i data-lucide="user-search" class="ico-lg"></i></div><h3>مشتری ثبت نشده است</h3><p>مشتری جدید اضافه کنید یا هنگام صدور فاکتور، مستقیم در همان صفحه بسازید.</p></div></td></tr><% } %>
         <% customers.forEach(c => { %>
           <tr>
-            <td><div class="row-main"><span class="row-ico"><i data-lucide="user" class="ico"></i></span><span class="min-w-0"><b class="trunc block" style="max-width:180px"><%= c.name %></b><small class="faint trunc block" style="max-width:180px"><%= c.notes || '' %></small></span></div></td>
+            <td><span class="min-w-0"><b class="trunc block" style="max-width:180px"><%= c.name %></b><% if (c.notes) { %><small class="faint trunc block" style="max-width:180px"><%= c.notes %></small><% } %></span></td>
             <td dir="ltr" class="mono text-sm whitespace-nowrap"><%= c.phone %></td>
             <td class="mono"><%= c.nationalId || '—' %></td>
             <td class="muted trunc" style="max-width:160px" title="<%= c.address %>"><%= c.address || '—' %></td>
             <td><span class="badge badge-blue"><%= faNum(counts[c.id] || 0) %></span></td>
             <td class="whitespace-nowrap">
               <a href="/invoices/new?customerId=<%= c.id %>" class="btn-xs-primary"><i data-lucide="receipt-text" class="ico-sm"></i>صدور فاکتور</a>
-              <a href="/customers/<%= c.id %>/edit" class="btn-xs"><i data-lucide="pencil" class="ico-sm"></i></a>
-              <form action="/customers/<%= c.id %>?_method=DELETE" method="POST" class="inline" onsubmit="return confirm('حذف شود؟')"><button class="btn-xs-danger"><i data-lucide="trash" class="ico-sm"></i></button></form>
+              <a href="/customers/<%= c.id %>/edit" class="btn-xs"><i data-lucide="pencil" class="ico-sm"></i>ویرایش</a>
+              <form action="/customers/<%= c.id %>?_method=DELETE" method="POST" class="inline" onsubmit="return confirm('حذف شود؟')"><button class="btn-xs-danger"><i data-lucide="trash" class="ico-sm"></i>حذف</button></form>
             </td>
           </tr>
         <% }) %>

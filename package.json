@@ -7,9 +7,10 @@
     "start": "node server.js",
     "dev": "node --watch server.js",
     "seed": "node seed.js",
-    "postinstall": "node -e \"require('fs').mkdirSync('public/js',{recursive:true});require('fs').copyFileSync('node_modules/lucide/dist/umd/lucide.min.js','public/js/lucide.min.js')\""
+    "postinstall": "node -e \"require('fs').mkdirSync('public/js',{recursive:true});require('fs').copyFileSync('node_modules/lucide/dist/umd/lucide.min.js','public/js/lucide.min.js');require('fs').copyFileSync('node_modules/chart.js/dist/chart.umd.min.js','public/js/chart.umd.min.js')\""
   },
   "dependencies": {
+    "chart.js": "^4.5.1",
     "dotenv": "^16.4.5",
     "ejs": "^3.1.10",
     "express": "^4.19.2",

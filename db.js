@@ -16,6 +16,10 @@ const pool = mysql.createPool({
 function uid(prefix = 'id') {
   return prefix + '_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 }
+// فرار کاراکترهای خاص LIKE (٪ و _ و بک‌اسلش) در جست‌وجوها
+function likeEsc(s) {
+  return String(s || '').replace(/[\\%_]/g, c => '\\' + c);
+}
 
 let initialized = false;
 async function ensureColumn(table, column, ddl) {
@@ -81,10 +85,11 @@ async function init() {
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`);
   await pool.query(`INSERT IGNORE INTO settings (k, v) VALUES ('invoiceNo', '1000')`);
 
-  // مایگریشن ستون‌های جدید فاکتور (تخفیف / نحوه فروش / توضیحات)
+  // مایگریشن ستون‌های جدید فاکتور (تخفیف / نحوه فروش / توضیحات + کارمزد هر قلم)
   await ensureColumn('invoices', 'discount', `DECIMAL(18,0) NOT NULL DEFAULT 0`);
   await ensureColumn('invoices', 'payment', `VARCHAR(16) NOT NULL DEFAULT 'نقدی'`);
   await ensureColumn('invoices', 'notes', `TEXT`);
+  await ensureColumn('invoice_items', 'fee', `DECIMAL(18,0) NOT NULL DEFAULT 0`);
 
   initialized = true;
 }
@@ -104,9 +109,12 @@ function mapInvoice(r, items = []) {
   if (!r) return null;
   const lines = items.map(it => ({
     productId: it.product_id, productName: it.product_name,
-    qty: Number(it.qty), unitPrice: Number(it.unit_price), lineTotal: Number(it.line_total)
+    qty: Number(it.qty), unitPrice: Number(it.unit_price),
+    fee: Number(it.fee || 0), // کارمزد هر واحد (فقط فروش غیرنقدی)
+    lineTotal: Number(it.line_total)
   }));
-  const subtotal = lines.reduce((s, l) => s + l.lineTotal, 0);
+  const subtotal = lines.reduce((s, l) => s + l.qty * l.unitPrice, 0);
+  const feeTotal = lines.reduce((s, l) => s + l.qty * l.fee, 0);
   const discount = Number(r.discount || 0);
   return {
     id: r.id, number: Number(r.number), customerId: r.customer_id,
@@ -115,8 +123,8 @@ function mapInvoice(r, items = []) {
       nationalId: r.customer_national_id || '', address: r.customer_address || '',
       notes: r.customer_notes || ''
     },
-    items: lines, subtotal, discount,
-    total: Number(r.total != null ? r.total : subtotal - discount),
+    items: lines, subtotal, feeTotal, discount,
+    total: Number(r.total != null ? r.total : subtotal + feeTotal - discount),
     payment: r.payment || 'نقدی', notes: r.notes || '',
     createdAt: r.created_at
   };
@@ -126,7 +134,7 @@ function mapInvoice(r, items = []) {
 async function listProducts(q) {
   await init();
   if (q && q.trim()) {
-    const like = `%${q.trim()}%`;
+    const like = `%${likeEsc(q.trim())}%`;
     const [rows] = await pool.query(`SELECT * FROM products WHERE name LIKE ? OR supplier LIKE ? ORDER BY created_at DESC`, [like, like]);
     return rows.map(mapProduct);
   }
@@ -152,7 +160,7 @@ async function deleteProduct(id) { await init(); await pool.query(`DELETE FROM p
 async function listCustomers(q) {
   await init();
   if (q && q.trim()) {
-    const like = `%${q.trim()}%`;
+    const like = `%${likeEsc(q.trim())}%`;
     const [rows] = await pool.query(`SELECT * FROM customers WHERE name LIKE ? OR phone LIKE ? OR national_id LIKE ? ORDER BY created_at DESC`, [like, like, like]);
     return rows.map(mapCustomer);
   }
@@ -164,7 +172,7 @@ async function findCustomerByPhone(phone) {
   await init();
   const [exact] = await pool.query(`SELECT * FROM customers WHERE phone = ?`, [phone.trim()]);
   if (exact[0]) return mapCustomer(exact[0]);
-  const [rows] = await pool.query(`SELECT * FROM customers WHERE phone LIKE ? LIMIT 1`, [`%${phone.trim()}%`]);
+  const [rows] = await pool.query(`SELECT * FROM customers WHERE phone LIKE ? LIMIT 1`, [`%${likeEsc(phone.trim())}%`]);
   return mapCustomer(rows[0]) || null;
 }
 async function phoneTaken(phone, exceptId) {
@@ -217,14 +225,15 @@ async function createInvoice(customer, lines, { discount = 0, payment = 'نقد�
       const p = rows[0];
       if (!p) throw new Error('کالا یافت نشد.');
       if (l.qty > Number(p.stock)) throw new Error(`موجودی «${p.name}» کافی نیست. موجودی: ${p.stock}`);
-      locked.push({ row: p, qty: l.qty });
+      locked.push({ row: p, qty: l.qty, fee: Math.max(0, Number(l.fee) || 0) });
     }
     for (const { row, qty } of locked) {
       await conn.query(`UPDATE products SET stock = stock - ? WHERE id = ?`, [qty, row.id]);
     }
     const subtotal = locked.reduce((s, x) => s + x.qty * Number(x.row.sale_price), 0);
-    discount = Math.min(Math.max(Number(discount) || 0, 0), subtotal); // تخفیف بین صفر تا جمع
-    const total = subtotal - discount;
+    const feeTotal = locked.reduce((s, x) => s + x.qty * x.fee, 0); // جمع کارمزد
+    discount = Math.min(Math.max(Number(discount) || 0, 0), subtotal + feeTotal); // تخفیف بین صفر تا جمع
+    const total = subtotal + feeTotal - discount;
     const [[s]] = await conn.query(`SELECT v FROM settings WHERE k = 'invoiceNo' FOR UPDATE`);
     const number = Number(s.v) + 1;
     await conn.query(`UPDATE settings SET v = ? WHERE k = 'invoiceNo'`, [String(number)]);
@@ -235,8 +244,8 @@ async function createInvoice(customer, lines, { discount = 0, payment = 'نقد�
       [id, number, customer.id, customer.name, customer.phone, customer.nationalId || '', customer.address || '', customer.notes || '', discount, total, payment, notes || '']);
     for (const x of locked) {
       const unit = Number(x.row.sale_price);
-      await conn.query(`INSERT INTO invoice_items (invoice_id, product_id, product_name, qty, unit_price, line_total) VALUES (?,?,?,?,?,?)`,
-        [id, x.row.id, x.row.name, x.qty, unit, x.qty * unit]);
+      await conn.query(`INSERT INTO invoice_items (invoice_id, product_id, product_name, qty, unit_price, fee, line_total) VALUES (?,?,?,?,?,?,?)`,
+        [id, x.row.id, x.row.name, x.qty, unit, x.fee, x.qty * (unit + x.fee)]);
     }
     await conn.commit();
     return getInvoice(id);

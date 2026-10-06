@@ -8,9 +8,20 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
   <script src="/js/lucide.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="/js/chart.umd.min.js"></script>
   <script>
     tailwind.config = { theme: { extend: { fontFamily: { vazir: ['Vazirmatn', 'Tahoma', 'sans-serif'] } } } }
+    /* اعداد فارسی با جداکننده هزارگان برای اینپوت‌های مبلغ */
+    window.Jel = {
+      faNum: n => Number(n || 0).toLocaleString('fa-IR'),
+      toEn: s => String(s == null ? '' : s).replace(/[۰-۹]/g, d => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[٬,٬\s]/g, '').replace(/[^\d]/g, ''),
+      fmtEl: el => {
+        if (!el || document.activeElement === el) return;
+        const raw = window.Jel.toEn(el.value);
+        el.value = raw === '' ? '' : window.Jel.faNum(raw);
+      },
+      unfmtEl: el => { if (el) el.value = window.Jel.toEn(el.value); }
+    };
   </script>
   <link rel="stylesheet" href="/css/style.css" />
 </head>

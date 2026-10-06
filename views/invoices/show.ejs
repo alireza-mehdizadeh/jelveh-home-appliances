@@ -37,6 +37,7 @@
   </div>
 
   <!-- اقلام -->
+  <% const hasFee = invoice.items.some(it => Number(it.fee) > 0); %>
   <table class="inv-table">
     <thead>
       <tr>
@@ -44,6 +45,7 @@
         <th>شرح کالا و خدمات</th>
         <th style="width:4.5rem">تعداد / مقدار</th>
         <th style="width:7rem">مبلغ واحد (تومان)</th>
+        <% if (hasFee) { %><th style="width:7rem">کارمزد (تومان)</th><% } %>
         <th style="width:8rem">مبلغ کل (تومان)</th>
       </tr>
     </thead>
@@ -54,6 +56,7 @@
           <td class="r"><b><%= it.productName %></b></td>
           <td><%= faNum(it.qty) %></td>
           <td class="l"><%= Number(it.unitPrice).toLocaleString('fa-IR') %></td>
+          <% if (hasFee) { %><td class="l"><%= Number(it.fee || 0).toLocaleString('fa-IR') %></td><% } %>
           <td class="l"><b><%= Number(it.lineTotal).toLocaleString('fa-IR') %></b></td>
         </tr>
       <% }) %>
@@ -64,6 +67,7 @@
   <div class="inv-sum">
     <table>
       <tr><td>جمع کل (تومان)</td><td class="l"><b><%= Number(invoice.subtotal).toLocaleString('fa-IR') %></b></td></tr>
+      <% if (Number(invoice.feeTotal) > 0) { %><tr><td>جمع کارمزد (تومان)</td><td class="l"><b><%= Number(invoice.feeTotal).toLocaleString('fa-IR') %></b></td></tr><% } %>
       <tr><td>تخفیف (تومان)</td><td class="l"><b><%= Number(invoice.discount).toLocaleString('fa-IR') %></b></td></tr>
       <tr class="grand"><td>جمع قابل پرداخت (تومان)</td><td class="l"><%= Number(invoice.total).toLocaleString('fa-IR') %></td></tr>
     </table>

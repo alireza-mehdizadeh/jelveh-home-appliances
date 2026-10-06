@@ -2,6 +2,186 @@
     <footer class="text-center pb-8 no-print" style="font-size:11px;color:var(--faint)">© <%= new Date().toLocaleDateString('fa-IR', {year:'numeric'}) %> <%= store.name %> — تمامی حقوق محفوظ است.</footer>
   </div>
 </div>
-<script>if (window.lucide) lucide.createIcons();</script>
+<script>
+/* کمبوباکس جست‌وجوشونده اختصاصی — جایگزین سلکت پیش‌فرض مرورگر */
+(function () {
+  function enhanceSelects() {
+    document.querySelectorAll('select[data-cs]').forEach(sel => {
+      if (sel.dataset.enhanced) return;
+      sel.dataset.enhanced = '1';
+      const opts = [...sel.options];
+      const wrap = document.createElement('div');
+      wrap.className = 'cs';
+      sel.classList.add('cs-native');
+      sel.parentNode.insertBefore(wrap, sel);
+      wrap.appendChild(sel);
+
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'cs-btn input';
+      btn.setAttribute('aria-haspopup', 'listbox');
+      btn.setAttribute('aria-expanded', 'false');
+      btn.innerHTML = '<i data-lucide="search" class="ico-sm cs-search-ico"></i><span class="cs-label"></span><i data-lucide="chevron-down" class="ico-sm cs-chev"></i>';
+
+      const panel = document.createElement('div');
+      panel.className = 'cs-panel hidden';
+      panel.innerHTML = '<div class="cs-search"><i data-lucide="search" class="ico-sm"></i><input type="text" placeholder="تایپ کنید برای جست‌وجو..." /></div><div class="cs-list" role="listbox"></div><div class="cs-empty hidden">موردی با این مشخصات یافت نشد.</div>';
+      wrap.appendChild(btn);
+      wrap.appendChild(panel);
+
+      const list = panel.querySelector('.cs-list');
+      const search = panel.querySelector('input');
+      const empty = panel.querySelector('.cs-empty');
+      let hl = -1;
+
+      function optText(o) { return ((o.dataset.name || '') + ' ' + (o.dataset.meta || '') + ' ' + (o.textContent || '')).trim(); }
+      function visibleOpts(filter) {
+        return opts.filter(o => !filter || optText(o).includes(filter));
+      }
+      function paint(filter) {
+        list.innerHTML = '';
+        hl = -1;
+        const vis = visibleOpts(filter);
+        vis.forEach(o => {
+          const d = document.createElement('div');
+          const isSel = String(sel.value) === String(o.value);
+          const isClear = String(o.value) === '';
+          d.className = 'cs-opt' + (isSel ? ' sel' : '') + (isClear ? ' cs-opt-clear' : '');
+          d.setAttribute('role', 'option');
+          const txt = document.createElement('span');
+          txt.className = 'cs-opt-text';
+          const nm = document.createElement('span');
+          nm.className = 'cs-opt-name';
+          nm.textContent = ((o.dataset.name || o.textContent || '').trim() || '—');
+          txt.appendChild(nm);
+          const meta = (o.dataset.meta || '').trim();
+          if (meta) {
+            const mt = document.createElement('span');
+            mt.className = 'cs-opt-meta';
+            mt.style.display = 'block';
+            mt.textContent = meta;
+            txt.appendChild(mt);
+          }
+          d.appendChild(txt);
+          if (isSel) {
+            const ck = document.createElement('i');
+            ck.setAttribute('data-lucide', 'check');
+            ck.className = 'ico-sm';
+            d.appendChild(ck);
+          }
+          d.addEventListener('click', () => {
+            sel.value = o.value;
+            sel.dispatchEvent(new Event('change', { bubbles: true }));
+            sync();
+            close();
+            btn.focus();
+          });
+          d.addEventListener('mousemove', () => {
+            list.querySelectorAll('.cs-opt.hl').forEach(x => x.classList.remove('hl'));
+            d.classList.add('hl');
+            hl = [...list.children].indexOf(d);
+          });
+          list.appendChild(d);
+        });
+        empty.classList.toggle('hidden', vis.length > 0);
+        if (window.lucide) lucide.createIcons();
+      }
+      function sync() {
+        const o = opts.find(x => String(x.value) === String(sel.value));
+        const lbl = btn.querySelector('.cs-label');
+        if (o && String(o.value) !== '') {
+          lbl.textContent = (o.dataset.name || o.textContent || '').trim();
+          btn.classList.add('has-value');
+        } else {
+          lbl.textContent = sel.dataset.placeholder || '— انتخاب کنید —';
+          btn.classList.remove('has-value');
+        }
+        paint(search.value.trim());
+      }
+      function open() {
+        document.querySelectorAll('.cs.open').forEach(c => { if (c !== wrap) c.classList.remove('open'); });
+        wrap.classList.add('open');
+        panel.classList.remove('hidden');
+        btn.setAttribute('aria-expanded', 'true');
+        search.value = '';
+        paint('');
+        search.focus();
+      }
+      function close() {
+        wrap.classList.remove('open');
+        panel.classList.add('hidden');
+        btn.setAttribute('aria-expanded', 'false');
+      }
+      btn.addEventListener('click', e => {
+        e.stopPropagation();
+        wrap.classList.contains('open') ? close() : open();
+      });
+      btn.addEventListener('keydown', e => {
+        if (['ArrowDown', 'ArrowUp', 'Enter', ' '].includes(e.key)) { e.preventDefault(); open(); }
+      });
+      search.addEventListener('input', () => paint(search.value.trim()));
+      search.addEventListener('keydown', e => {
+        const items = [...list.children];
+        if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+          e.preventDefault();
+          if (!items.length) return;
+          hl = e.key === 'ArrowDown' ? Math.min(hl + 1, items.length - 1) : Math.max(hl - 1, 0);
+          items.forEach((x, i) => x.classList.toggle('hl', i === hl));
+          if (items[hl] && items[hl].scrollIntoView) items[hl].scrollIntoView({ block: 'nearest' });
+        } else if (e.key === 'Enter') {
+          e.preventDefault();
+          const target = items[hl] || items[0];
+          if (target) target.click();
+        } else if (e.key === 'Escape') {
+          close();
+          btn.focus();
+        }
+      });
+      document.addEventListener('click', e => { if (!wrap.contains(e.target)) close(); });
+      document.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
+      sync();
+    });
+  }
+  enhanceSelects();
+  if (window.lucide) lucide.createIcons();
+
+  /* اینپوت‌های مبلغ: نمایش با جداکننده هزارگان، ارسال با رقم خام */
+  function fmtAllMoney(root) {
+    (root || document).querySelectorAll('input[data-money]').forEach(el => window.Jel.fmtEl(el));
+  }
+  /* اینپوت‌های مبلغ: جداکننده هزارگان به‌صورت زنده حین تایپ، ارسال با رقم خام */
+  function liveFormat(el) {
+    const old = el.value;
+    const pos = (typeof el.selectionStart === 'number') ? el.selectionStart : old.length;
+    const digitsBefore = window.Jel.toEn(old.slice(0, pos)).length;
+    const clean = window.Jel.toEn(old);
+    if (clean === '') { if (old !== '') el.value = ''; return; }
+    const fmt = window.Jel.faNum(clean);
+    if (fmt === old) return;
+    el.value = fmt;
+    let seen = 0, i = 0;
+    while (i < fmt.length && seen < digitsBefore) {
+      const ch = fmt[i];
+      if ((ch >= '0' && ch <= '9') || (ch >= '۰' && ch <= '۹')) seen++;
+      i++;
+    }
+    try { el.setSelectionRange(i, i); } catch (_) {}
+  }
+  document.addEventListener('input', e => {
+    const el = e.target;
+    if (el && el.matches && el.matches('input[data-money]')) liveFormat(el);
+  });
+  document.addEventListener('focusout', e => {
+    if (e.target && e.target.matches && e.target.matches('input[data-money]')) window.Jel.fmtEl(e.target);
+  });
+  document.addEventListener('submit', e => {
+    if (e.target && e.target.querySelectorAll) {
+      e.target.querySelectorAll('input[data-money]').forEach(el => { el.value = window.Jel.toEn(el.value); });
+    }
+  }, true);
+  fmtAllMoney(document);
+  window.Jel.fmtAllMoney = fmtAllMoney;
+})();
+</script>
 </body>
 </html>

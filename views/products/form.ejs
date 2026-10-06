@@ -1,5 +1,9 @@
 <%- include('../partials/header') %>
-<div class="card max-w-2xl mx-auto">
+<div class="page-hero">
+  <div><h2><i data-lucide="package" class="ico-lg"></i><%= product && product.id ? 'ویرایش کالا' : 'افزودن کالای جدید' %></h2><p>مشخصات کالا را کامل وارد کنید</p></div>
+  <a href="/products" class="btn-ghost !text-xs">بازگشت به کالاها</a>
+</div>
+<div class="card max-w-2xl">
   <div class="section-label">مشخصات کالا</div>
   <form action="<%= formAction %>" method="POST" class="grid sm:grid-cols-2 gap-3">
     <div class="sm:col-span-2">
@@ -16,11 +20,11 @@
     </div>
     <div>
       <label class="label">قیمت خرید (تومان) — داخلی</label>
-      <input name="purchasePrice" type="number" min="0" class="input mono" dir="ltr" value="<%= product.purchasePrice ?? '' %>" placeholder="25000000" />
+      <input name="purchasePrice" type="text" inputmode="numeric" data-money class="input mono" dir="ltr" value="<%= product.purchasePrice ?? '' %>" placeholder="25,000,000" />
     </div>
     <div>
       <label class="label">قیمت فروش (تومان) <span class="req">*</span></label>
-      <input name="salePrice" type="number" min="0" class="input mono" dir="ltr" value="<%= product.salePrice ?? '' %>" placeholder="28500000" required />
+      <input name="salePrice" type="text" inputmode="numeric" data-money class="input mono" dir="ltr" value="<%= product.salePrice ?? '' %>" placeholder="28,500,000" required />
     </div>
     <div class="sm:col-span-2 flex gap-2">
       <button class="btn-primary flex-1"><i data-lucide="check" class="ico"></i>ذخیره کالا</button>

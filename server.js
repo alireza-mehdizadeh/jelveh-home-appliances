@@ -45,6 +45,8 @@ app.locals.faNum = faNum;
 app.locals.faMoney = faMoney;
 app.locals.faDate = faDate;
 app.locals.faDateOnly = faDateOnly;
+// JSON امن برای تزریق در <script>: بستن تگ اسکریپت با </script> داخل دیتا خنثی می‌شود
+app.locals.safeJson = o => JSON.stringify(o == null ? null : o).replace(/</g, '\\u003c');
 app.locals.store = {
   name: process.env.STORE_NAME || 'فروشگاه لوازم خانگی جلوه',
   phone: process.env.STORE_PHONE || '',
@@ -60,6 +62,15 @@ app.use((req, res, next) => {
 });
 
 function setFlash(req, type, text) { req.session.flash = { type, text }; }
+// عددخوان امن: ارقام فارسی/عربی و جداکننده هزارگان را هم می‌فهمد
+function numFa(v) {
+  const s = String(v == null ? '' : v)
+    .replace(/[۰-۹]/g, d => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d))
+    .replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d))
+    .replace(/[٬,﹐\s]/g, '');
+  const n = Number(s);
+  return Number.isFinite(n) ? n : 0;
+}
 function requireAuth(req, res, next) {
   if (req.session.user) return next();
   return res.redirect('/login');
@@ -75,7 +86,8 @@ app.get('/login', (req, res) => {
 
 app.post('/login', (req, res) => {
   const { username, password } = req.body;
-  if (username === process.env.ADMIN_USERNAME && password === process.env.ADMIN_PASSWORD) {
+  const U = process.env.ADMIN_USERNAME, P = process.env.ADMIN_PASSWORD;
+  if (U && P && username === U && password === P) {
     req.session.user = { username };
     setFlash(req, 'success', 'خوش آمدید! با موفقیت وارد شدید.');
     return res.redirect('/');
@@ -111,10 +123,10 @@ app.post('/products', requireAuth, ah(async (req, res) => {
   if (!name || !name.trim()) { setFlash(req, 'error', 'نام کالا الزامی است.'); return res.redirect('/products/new'); }
   await db.createProduct({
     name: name.trim(),
-    stock: Math.max(0, parseInt(stock) || 0),
+    stock: Math.max(0, Math.floor(numFa(stock))),
     supplier: (supplier || '').trim(),
-    purchasePrice: Math.max(0, Number(purchasePrice) || 0),
-    salePrice: Math.max(0, Number(salePrice) || 0)
+    purchasePrice: Math.max(0, numFa(purchasePrice)),
+    salePrice: Math.max(0, numFa(salePrice))
   });
   setFlash(req, 'success', 'کالا با موفقیت ثبت شد.');
   res.redirect('/products');
@@ -132,10 +144,10 @@ app.put('/products/:id', requireAuth, ah(async (req, res) => {
   const { name, stock, supplier, purchasePrice, salePrice } = req.body;
   await db.updateProduct(req.params.id, {
     name: (name || '').trim() || product.name,
-    stock: Math.max(0, parseInt(stock) || 0),
+    stock: Math.max(0, Math.floor(numFa(stock))),
     supplier: (supplier || '').trim(),
-    purchasePrice: Math.max(0, Number(purchasePrice) || 0),
-    salePrice: Math.max(0, Number(salePrice) || 0)
+    purchasePrice: Math.max(0, numFa(purchasePrice)),
+    salePrice: Math.max(0, numFa(salePrice))
   });
   setFlash(req, 'success', 'کالا با موفقیت ویرایش شد.');
   res.redirect('/products');
@@ -273,17 +285,19 @@ app.post('/invoices', requireAuth, ah(async (req, res) => {
   }
 
   const lines = items
-    .map(it => ({ productId: it.productId, qty: parseInt(it.qty) || 0 }))
+    .map(it => ({ productId: it.productId, qty: Math.max(0, Math.floor(numFa(it.qty))), fee: Math.max(0, numFa(it.fee)) }))
     .filter(l => l.productId && l.qty > 0);
   if (lines.length === 0) {
     setFlash(req, 'error', 'حداقل یک کالا با تعداد معتبر انتخاب کنید.');
     return res.redirect('/invoices/new?customerId=' + customer.id);
   }
+  const payment = req.body.payment === 'غیرنقدی' ? 'غیرنقدی' : 'نقدی';
+  if (payment === 'نقدی') lines.forEach(l => { l.fee = 0; }); // کارمزد فقط برای فروش غیرنقدی
 
   try {
     const invoice = await db.createInvoice(customer, lines, {
-      discount: Math.max(0, Number(req.body.discount) || 0),
-      payment: req.body.payment === 'غیرنقدی' ? 'غیرنقدی' : 'نقدی',
+      discount: Math.max(0, numFa(req.body.discount)),
+      payment,
       notes: String(req.body.invoiceNotes || '').trim().slice(0, 1000)
     });
     setFlash(req, 'success', `فاکتور شماره ${invoice.number} با موفقیت ثبت شد و موجودی کسر گردید.`);

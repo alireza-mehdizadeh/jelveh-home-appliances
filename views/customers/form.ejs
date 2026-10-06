@@ -1,5 +1,9 @@
 <%- include('../partials/header') %>
-<div class="card max-w-2xl mx-auto">
+<div class="page-hero">
+  <div><h2><i data-lucide="users" class="ico-lg"></i><%= customer && customer.id ? 'ویرایش مشتری' : 'افزودن مشتری جدید' %></h2><p>نام و شماره تماس الزامی است</p></div>
+  <a href="/customers" class="btn-ghost !text-xs">بازگشت به مشتریان</a>
+</div>
+<div class="card max-w-2xl">
   <div class="section-label">مشخصات مشتری</div>
   <form action="<%= formAction %>" method="POST" class="grid sm:grid-cols-2 gap-3">
     <input type="hidden" name="redirect" value="<%= typeof redirectTo !== 'undefined' ? redirectTo : '' %>" />

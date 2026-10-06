@@ -88,7 +88,12 @@
 
 <script>
 (function () {
-  if (typeof Chart === 'undefined') return;
+  if (typeof Chart === 'undefined') {
+    document.querySelectorAll('.chart-box').forEach(b => {
+      b.innerHTML = '<div class="empty">نمودار بارگذاری نشد؛ صفحه را تازه‌سازی کنید.</div>';
+    });
+    return;
+  }
   Chart.defaults.font.family = "'Vazirmatn', Tahoma, sans-serif";
   Chart.defaults.color = '#a1a1aa';
   Chart.defaults.borderColor = 'rgba(255,255,255,.06)';
@@ -100,37 +105,37 @@
     titleColor: '#fff', bodyColor: '#e4e4e7', padding: 10, cornerRadius: 10,
     callbacks: { label: c => ' ' + (c.dataset.label || '') + ': ' + fa(c.parsed.y ?? c.parsed) }
   };
-  const daily = <%- JSON.stringify(daily) %>;
-  const top = <%- JSON.stringify(top) %>;
-  const stock = <%- JSON.stringify(stock) %>;
+  const daily = <%- safeJson(daily) %>;
+  const top = <%- safeJson(top) %>;
+  const stock = <%- safeJson(stock) %>;
 
   new Chart(document.getElementById('chSales'), {
     type: 'line',
-    data: { labels: daily.map(d => d.label), datasets: [{ label: 'فروش (تومان)', data: daily.map(d => d.total), borderColor: '#a78bfa', borderWidth: 2, pointRadius: 0, pointHoverRadius: 4, tension: .35, fill: true, backgroundColor: c => { const g = c.chart.ctx.createLinearGradient(0, 0, 0, 260); g.addColorStop(0, 'rgba(124,58,237,.35)'); g.addColorStop(1, 'rgba(124,58,237,0)'); return g; } }] },
+    data: { labels: daily.map(d => d.label), datasets: [{ label: 'فروش (تومان)', data: daily.map(d => d.total), borderColor: '#6ea8ff', borderWidth: 2, pointRadius: 0, pointHoverRadius: 4, tension: .35, fill: true, backgroundColor: c => { const g = c.chart.ctx.createLinearGradient(0, 0, 0, 260); g.addColorStop(0, 'rgba(53,120,246,.35)'); g.addColorStop(1, 'rgba(53,120,246,0)'); return g; } }] },
     options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false }, tooltip: tip }, scales: { x: { grid: { display: false }, ticks: { maxTicksLimit: 8, font: { size: 10 } } }, y: { grid, ticks: { maxTicksLimit: 5, font: { size: 10 }, callback: fa } } } }
   });
 
   new Chart(document.getElementById('chCounts'), {
     type: 'bar',
-    data: { labels: daily.map(d => d.label), datasets: [{ label: 'تعداد فاکتور', data: daily.map(d => d.count), backgroundColor: 'rgba(52,211,153,.55)', hoverBackgroundColor: '#34d399', borderRadius: 4 }] },
+    data: { labels: daily.map(d => d.label), datasets: [{ label: 'تعداد فاکتور', data: daily.map(d => d.count), backgroundColor: 'rgba(255,255,255,.22)', hoverBackgroundColor: 'rgba(255,255,255,.4)', borderRadius: 4 }] },
     options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false }, tooltip: tip }, scales: { x: { grid: { display: false }, ticks: { maxTicksLimit: 6, font: { size: 10 } } }, y: { grid, beginAtZero: true, ticks: { stepSize: 1, font: { size: 10 }, callback: fa } } } }
   });
 
   new Chart(document.getElementById('chTop'), {
     type: 'bar',
-    data: { labels: top.map(t => t.name), datasets: [{ label: 'تعداد فروش', data: top.map(t => t.qty), backgroundColor: 'rgba(124,58,237,.6)', hoverBackgroundColor: '#a78bfa', borderRadius: 6 }] },
+    data: { labels: top.map(t => t.name), datasets: [{ label: 'تعداد فروش', data: top.map(t => t.qty), backgroundColor: 'rgba(255,255,255,.22)', hoverBackgroundColor: 'rgba(255,255,255,.4)', borderRadius: 6 }] },
     options: { indexAxis: 'y', responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false }, tooltip: tip }, scales: { x: { grid, beginAtZero: true, ticks: { font: { size: 10 }, callback: fa } }, y: { grid: { display: false }, ticks: { font: { size: 10 }, callback: function (v) { const l = this.getLabelForValue(v); return l.length > 14 ? l.slice(0, 14) + '…' : l; } } } } }
   });
 
   new Chart(document.getElementById('chShare'), {
     type: 'doughnut',
-    data: { labels: top.map(t => t.name), datasets: [{ data: top.map(t => t.revenue), backgroundColor: ['#a78bfa', '#34d399', '#fbbf24', '#f472b6', '#38bdf8', '#a3e635'], borderColor: '#101014', borderWidth: 3 }] },
+    data: { labels: top.map(t => t.name), datasets: [{ data: top.map(t => t.revenue), backgroundColor: ['#5b93ff', '#3578F6', '#7ba7f7', '#52525b', '#71717a', '#3f3f46'], borderColor: '#101014', borderWidth: 3 }] },
     options: { responsive: true, maintainAspectRatio: false, cutout: '62%', plugins: { legend: { position: 'bottom', labels: { boxWidth: 10, font: { size: 10 }, padding: 12 } }, tooltip: tip } }
   });
 
   new Chart(document.getElementById('chStock'), {
     type: 'bar',
-    data: { labels: stock.map(s => s.name), datasets: [{ label: 'موجودی', data: stock.map(s => s.stock), backgroundColor: stock.map(s => s.stock <= 5 ? 'rgba(248,113,113,.6)' : 'rgba(56,189,248,.55)'), borderRadius: 6 }] },
+    data: { labels: stock.map(s => s.name), datasets: [{ label: 'موجودی', data: stock.map(s => s.stock), backgroundColor: stock.map(s => s.stock <= 5 ? 'rgba(248,113,113,.6)' : 'rgba(255,255,255,.22)'), borderRadius: 6 }] },
     options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false }, tooltip: tip }, scales: { x: { grid: { display: false }, ticks: { font: { size: 9 }, maxRotation: 45, minRotation: 45, callback: function (v) { const l = this.getLabelForValue(v); return l.length > 10 ? l.slice(0, 10) + '…' : l; } } }, y: { grid, beginAtZero: true, ticks: { font: { size: 10 }, callback: fa } } } }
   });
 })();

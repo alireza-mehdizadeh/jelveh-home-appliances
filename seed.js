@@ -51,6 +51,10 @@ const NOTES = ['', '', '', 'مشتری ثابت فروشگاه', 'خرید جه�
   });
   const q = (sql, p) => pool.query(sql, p);
 
+  // اطمینان از وجود ستون کارمزد (اگر سید قبل از اجرای سرور اجرا شود)
+  const [cols] = await q(`SELECT 1 AS x FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'invoice_items' AND COLUMN_NAME = 'fee'`);
+  if (!cols.length) await q(`ALTER TABLE invoice_items ADD COLUMN fee DECIMAL(18,0) NOT NULL DEFAULT 0`);
+
   if (FRESH) {
     console.log('پاک‌سازی جداول...');
     await q(`SET FOREIGN_KEY_CHECKS=0`);
@@ -112,20 +116,26 @@ const NOTES = ['', '', '', 'مشتری ثابت فروشگاه', 'خرید جه�
       lines.push({ idx, qty });
     }
     const subtotal = lines.reduce((t, l) => t + l.qty * PRODUCTS[l.idx][3], 0);
+    const payment = Math.random() < 0.7 ? 'نقدی' : 'غیرنقدی';
+    // کارمزد برای بخشی از فروش‌های غیرنقدی
+    const withFee = payment === 'غیرنقدی' && Math.random() < 0.45;
+    const feeEach = withFee ? pick([50000, 100000, 150000, 200000, 300000]) : 0;
+    lines.forEach(l => { l.fee = feeEach; });
+    const feeTotal = lines.reduce((t, l) => t + l.qty * l.fee, 0);
     const hasDisc = Math.random() < 0.4;
     const pct = hasDisc ? pick([3, 5, 7, 10]) : 0;
-    const discount = Math.round(subtotal * pct / 100 / 1000) * 1000;
-    const total = subtotal - discount;
+    const discount = Math.round((subtotal + feeTotal) * pct / 100 / 1000) * 1000;
+    const total = subtotal + feeTotal - discount;
     number++;
     const id = uid('inv');
     await q(`INSERT INTO invoices (id,number,customer_id,customer_name,customer_phone,customer_national_id,customer_address,customer_notes,discount,total,payment,notes,created_at)
       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`,
       [id, number, cust.id, cust.name, cust.phone, cust.nationalId, cust.address, cust.notes,
-        discount, total, Math.random() < 0.7 ? 'نقدی' : 'غیرنقدی', Math.random() < 0.25 ? 'تسویه در دو مرحله' : '', dt(d)]);
+        discount, total, payment, Math.random() < 0.25 ? 'تسویه در دو مرحله' : '', dt(d)]);
     for (const l of lines) {
       const unit = PRODUCTS[l.idx][3];
-      await q(`INSERT INTO invoice_items (invoice_id,product_id,product_name,qty,unit_price,line_total) VALUES (?,?,?,?,?,?)`,
-        [id, productIds[l.idx], PRODUCTS[l.idx][0], l.qty, unit, l.qty * unit]);
+      await q(`INSERT INTO invoice_items (invoice_id,product_id,product_name,qty,unit_price,fee,line_total) VALUES (?,?,?,?,?,?,?)`,
+        [id, productIds[l.idx], PRODUCTS[l.idx][0], l.qty, unit, l.fee, l.qty * (unit + l.fee)]);
     }
   }
   await q(`UPDATE settings SET v=? WHERE k='invoiceNo'`, [String(number)]);

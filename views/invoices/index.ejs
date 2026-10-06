@@ -21,7 +21,7 @@
             <td class="text-xs muted whitespace-nowrap"><%= faDate(inv.createdAt) %></td>
             <td class="whitespace-nowrap">
               <a href="/invoices/<%= inv.id %>" class="btn-xs-primary"><i data-lucide="printer" class="ico-sm"></i>مشاهده / چاپ</a>
-              <form action="/invoices/<%= inv.id %>?_method=DELETE" method="POST" class="inline" onsubmit="return confirm('فاکتور حذف و موجودی برگردد؟')"><button class="btn-xs-danger"><i data-lucide="trash" class="ico-sm"></i></button></form>
+              <form action="/invoices/<%= inv.id %>?_method=DELETE" method="POST" class="inline" onsubmit="return confirm('فاکتور حذف و موجودی برگردد؟')"><button class="btn-xs-danger"><i data-lucide="trash" class="ico-sm"></i>حذف</button></form>
             </td>
           </tr>
         <% }) %>
