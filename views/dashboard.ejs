@@ -1,0 +1,139 @@
+<%- include('partials/header') %>
+
+<div class="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-3">
+  <div class="card stat"><span class="stat-ico"><i data-lucide="wallet" class="ico"></i></span><div><div class="stat-num" style="color:var(--green)"><%= faMoney(stats.totalSales) %></div><div class="stat-lbl">جمع فروش</div></div></div>
+  <div class="card stat"><span class="stat-ico"><i data-lucide="receipt-text" class="ico"></i></span><div><div class="stat-num"><%= faNum(stats.invoices) %></div><div class="stat-lbl">تعداد فاکتورها</div></div></div>
+  <div class="card stat"><span class="stat-ico"><i data-lucide="package" class="ico"></i></span><div><div class="stat-num"><%= faNum(stats.products) %></div><div class="stat-lbl">کالاها · موجودی <%= faNum(stats.totalStock) %> عدد</div></div></div>
+  <div class="card stat"><span class="stat-ico"><i data-lucide="users" class="ico"></i></span><div><div class="stat-num"><%= faNum(stats.customers) %></div><div class="stat-lbl">مشتریان · تخفیف <%= faMoney(stats.totalDiscount) %></div></div></div>
+</div>
+
+<div class="grid sm:grid-cols-3 gap-3 mb-3">
+  <a href="/invoices/new" class="card action-tile"><span class="stat-ico"><i data-lucide="file-plus" class="ico"></i></span><span><b>صدور فاکتور جدید</b><small>فروش به مشتری + چاپ صورتحساب</small></span></a>
+  <a href="/products/new" class="card action-tile"><span class="stat-ico"><i data-lucide="package-plus" class="ico"></i></span><span><b>افزودن کالا</b><small>ثبت کالا با قیمت خرید و فروش</small></span></a>
+  <a href="/customers/new" class="card action-tile"><span class="stat-ico"><i data-lucide="user-plus" class="ico"></i></span><span><b>افزودن مشتری</b><small>ثبت مشخصات کامل مشتری</small></span></a>
+</div>
+
+<div class="grid lg:grid-cols-3 gap-3 mb-3">
+  <div class="card lg:col-span-2">
+    <div class="card-title"><i data-lucide="trending-up" class="ico"></i>نمودار فروش روزانه</div>
+    <div class="card-sub">جمع مبالغ فاکتورها در ۳۰ روز اخیر (تومان)</div>
+    <div class="chart-box tall mt-3"><canvas id="chSales"></canvas></div>
+  </div>
+  <div class="card">
+    <div class="card-title"><i data-lucide="chart-column" class="ico"></i>فاکتورهای روزانه</div>
+    <div class="card-sub">تعداد فاکتور ثبت‌شده در ۳۰ روز اخیر</div>
+    <div class="chart-box tall mt-3"><canvas id="chCounts"></canvas></div>
+  </div>
+</div>
+
+<div class="grid lg:grid-cols-3 gap-3 mb-3">
+  <div class="card">
+    <div class="card-title"><i data-lucide="shopping-cart" class="ico"></i>پرفروش‌ترین کالاها</div>
+    <div class="card-sub">بر اساس تعداد فروش در ۳۰ روز اخیر</div>
+    <div class="chart-box mt-3"><canvas id="chTop"></canvas></div>
+  </div>
+  <div class="card">
+    <div class="card-title"><i data-lucide="chart-pie" class="ico"></i>سهم کالاها از فروش</div>
+    <div class="card-sub">سهم ریالی پرفروش‌ترین‌ها</div>
+    <div class="chart-box mt-3"><canvas id="chShare"></canvas></div>
+  </div>
+  <div class="card">
+    <div class="card-title"><i data-lucide="warehouse" class="ico"></i>وضعیت موجودی انبار</div>
+    <div class="card-sub">کالاهای با بیشترین موجودی</div>
+    <div class="chart-box mt-3"><canvas id="chStock"></canvas></div>
+  </div>
+</div>
+
+<div class="grid lg:grid-cols-2 gap-3">
+  <div class="card">
+    <div class="flex items-center justify-between mb-2">
+      <div><div class="card-title"><i data-lucide="triangle-alert" class="ico"></i>کالاهای کم‌موجودی</div><div class="card-sub">۵ عدد یا کمتر</div></div>
+      <a href="/products" class="btn-ghost !text-xs">مدیریت کالاها</a>
+    </div>
+    <% if (lowStock.length === 0) { %>
+      <div class="empty">همه کالاها موجودی کافی دارند.</div>
+    <% } else { %>
+      <div class="space-y-2">
+        <% lowStock.forEach(p => { %>
+          <div class="flex items-center justify-between rounded-xl px-3 py-2 text-sm" style="background:rgba(248,113,113,.07);border:1px solid rgba(248,113,113,.2)">
+            <span class="font-semibold trunc"><%= p.name %></span>
+            <span class="badge badge-red"><span class="dot"></span>موجودی: <%= faNum(p.stock) %></span>
+          </div>
+        <% }) %>
+      </div>
+    <% } %>
+  </div>
+  <div class="card">
+    <div class="flex items-center justify-between mb-2">
+      <div><div class="card-title"><i data-lucide="clock" class="ico"></i>آخرین فاکتورها</div><div class="card-sub">۸ فاکتور اخیر</div></div>
+      <a href="/invoices" class="btn-ghost !text-xs">همه فاکتورها</a>
+    </div>
+    <% if (recent.length === 0) { %>
+      <div class="empty">هنوز فاکتوری ثبت نشده است.</div>
+    <% } else { %>
+      <div class="table-wrap !border-0"><table class="table !min-w-0">
+        <% recent.forEach(inv => { %>
+          <tr>
+            <td class="font-bold whitespace-nowrap">#<%= faNum(inv.number) %></td>
+            <td class="trunc" style="max-width:140px"><%= inv.customer.name %></td>
+            <td class="whitespace-nowrap"><% if (inv.discount > 0) { %><span class="badge badge-amber">تخفیف‌دار</span><% } %></td>
+            <td class="font-bold whitespace-nowrap" style="color:var(--green)"><%= faMoney(inv.total) %></td>
+            <td><a href="/invoices/<%= inv.id %>" class="btn-xs"><i data-lucide="eye" class="ico-sm"></i>مشاهده</a></td>
+          </tr>
+        <% }) %>
+      </table></div>
+    <% } %>
+  </div>
+</div>
+
+<script>
+(function () {
+  if (typeof Chart === 'undefined') return;
+  Chart.defaults.font.family = "'Vazirmatn', Tahoma, sans-serif";
+  Chart.defaults.color = '#a1a1aa';
+  Chart.defaults.borderColor = 'rgba(255,255,255,.06)';
+  const fa = n => Number(n || 0).toLocaleString('fa-IR');
+  const grid = { color: 'rgba(255,255,255,.05)' };
+  const tip = {
+    rtl: true, textDirection: 'rtl',
+    backgroundColor: '#1c1c21', borderColor: 'rgba(255,255,255,.12)', borderWidth: 1,
+    titleColor: '#fff', bodyColor: '#e4e4e7', padding: 10, cornerRadius: 10,
+    callbacks: { label: c => ' ' + (c.dataset.label || '') + ': ' + fa(c.parsed.y ?? c.parsed) }
+  };
+  const daily = <%- JSON.stringify(daily) %>;
+  const top = <%- JSON.stringify(top) %>;
+  const stock = <%- JSON.stringify(stock) %>;
+
+  new Chart(document.getElementById('chSales'), {
+    type: 'line',
+    data: { labels: daily.map(d => d.label), datasets: [{ label: 'فروش (تومان)', data: daily.map(d => d.total), borderColor: '#a78bfa', borderWidth: 2, pointRadius: 0, pointHoverRadius: 4, tension: .35, fill: true, backgroundColor: c => { const g = c.chart.ctx.createLinearGradient(0, 0, 0, 260); g.addColorStop(0, 'rgba(124,58,237,.35)'); g.addColorStop(1, 'rgba(124,58,237,0)'); return g; } }] },
+    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false }, tooltip: tip }, scales: { x: { grid: { display: false }, ticks: { maxTicksLimit: 8, font: { size: 10 } } }, y: { grid, ticks: { maxTicksLimit: 5, font: { size: 10 }, callback: fa } } } }
+  });
+
+  new Chart(document.getElementById('chCounts'), {
+    type: 'bar',
+    data: { labels: daily.map(d => d.label), datasets: [{ label: 'تعداد فاکتور', data: daily.map(d => d.count), backgroundColor: 'rgba(52,211,153,.55)', hoverBackgroundColor: '#34d399', borderRadius: 4 }] },
+    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false }, tooltip: tip }, scales: { x: { grid: { display: false }, ticks: { maxTicksLimit: 6, font: { size: 10 } } }, y: { grid, beginAtZero: true, ticks: { stepSize: 1, font: { size: 10 }, callback: fa } } } }
+  });
+
+  new Chart(document.getElementById('chTop'), {
+    type: 'bar',
+    data: { labels: top.map(t => t.name), datasets: [{ label: 'تعداد فروش', data: top.map(t => t.qty), backgroundColor: 'rgba(124,58,237,.6)', hoverBackgroundColor: '#a78bfa', borderRadius: 6 }] },
+    options: { indexAxis: 'y', responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false }, tooltip: tip }, scales: { x: { grid, beginAtZero: true, ticks: { font: { size: 10 }, callback: fa } }, y: { grid: { display: false }, ticks: { font: { size: 10 }, callback: function (v) { const l = this.getLabelForValue(v); return l.length > 14 ? l.slice(0, 14) + '…' : l; } } } } }
+  });
+
+  new Chart(document.getElementById('chShare'), {
+    type: 'doughnut',
+    data: { labels: top.map(t => t.name), datasets: [{ data: top.map(t => t.revenue), backgroundColor: ['#a78bfa', '#34d399', '#fbbf24', '#f472b6', '#38bdf8', '#a3e635'], borderColor: '#101014', borderWidth: 3 }] },
+    options: { responsive: true, maintainAspectRatio: false, cutout: '62%', plugins: { legend: { position: 'bottom', labels: { boxWidth: 10, font: { size: 10 }, padding: 12 } }, tooltip: tip } }
+  });
+
+  new Chart(document.getElementById('chStock'), {
+    type: 'bar',
+    data: { labels: stock.map(s => s.name), datasets: [{ label: 'موجودی', data: stock.map(s => s.stock), backgroundColor: stock.map(s => s.stock <= 5 ? 'rgba(248,113,113,.6)' : 'rgba(56,189,248,.55)'), borderRadius: 6 }] },
+    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false }, tooltip: tip }, scales: { x: { grid: { display: false }, ticks: { font: { size: 9 }, maxRotation: 45, minRotation: 45, callback: function (v) { const l = this.getLabelForValue(v); return l.length > 10 ? l.slice(0, 10) + '…' : l; } } }, y: { grid, beginAtZero: true, ticks: { font: { size: 10 }, callback: fa } } } }
+  });
+})();
+</script>
+
+<%- include('partials/footer') %>

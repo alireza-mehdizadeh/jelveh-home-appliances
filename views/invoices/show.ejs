@@ -1,0 +1,90 @@
+<%- include('../partials/header') %>
+
+<div class="no-print flex flex-wrap gap-2 mb-3">
+  <a href="/invoices" class="btn-ghost !text-xs"><i data-lucide="arrow-right" class="ico-sm"></i>بازگشت به فاکتورها</a>
+  <button onclick="window.print()" class="btn-primary !text-xs"><i data-lucide="printer" class="ico-sm"></i>چاپ / ذخیره PDF</button>
+  <a href="/invoices/new" class="btn-secondary !text-xs"><i data-lucide="plus" class="ico-sm"></i>فاکتور جدید</a>
+</div>
+
+<div class="paper-stage">
+<div class="invoice-paper">
+  <!-- تیتر + شماره سریال -->
+  <div class="inv-head-title">صورتحساب فروش کالا و خدمات</div>
+  <div class="inv-meta">
+    <div>شماره صورتحساب: <b><%= faNum(invoice.number) %></b></div>
+    <div>تاریخ: <b><%= faDateOnly(invoice.createdAt) %></b> — ساعت <%= new Date(invoice.createdAt).toLocaleTimeString('fa-IR', {hour:'2-digit', minute:'2-digit'}) %></div>
+  </div>
+
+  <!-- مشخصات فروشنده -->
+  <div class="inv-box">
+    <h4>مشخصات فروشنده</h4>
+    <div class="inv-grid cols-2">
+      <div>نام شخص حقیقی / حقوقی: <b><%= store.name %></b></div>
+      <div>شماره تماس: <b dir="ltr"><%= store.phone || '—' %></b></div>
+      <div style="grid-column:1/-1">نشانی: <b><%= store.address || '—' %></b></div>
+    </div>
+  </div>
+
+  <!-- مشخصات خریدار -->
+  <div class="inv-box">
+    <h4>مشخصات خریدار</h4>
+    <div class="inv-grid cols-2">
+      <div>نام خریدار: <b><%= invoice.customer.name %></b></div>
+      <div>شماره تماس: <b dir="ltr" style="font-variant-numeric:tabular-nums"><%= invoice.customer.phone %></b></div>
+      <div>کد ملی: <b dir="ltr" style="font-variant-numeric:tabular-nums"><%= invoice.customer.nationalId || '—' %></b></div>
+      <div>نشانی: <b><%= invoice.customer.address || '—' %></b></div>
+    </div>
+  </div>
+
+  <!-- اقلام -->
+  <table class="inv-table">
+    <thead>
+      <tr>
+        <th style="width:2.2rem">ردیف</th>
+        <th>شرح کالا و خدمات</th>
+        <th style="width:4.5rem">تعداد / مقدار</th>
+        <th style="width:7rem">مبلغ واحد (تومان)</th>
+        <th style="width:8rem">مبلغ کل (تومان)</th>
+      </tr>
+    </thead>
+    <tbody>
+      <% invoice.items.forEach((it, idx) => { %>
+        <tr>
+          <td><%= (idx + 1).toLocaleString('fa-IR') %></td>
+          <td class="r"><b><%= it.productName %></b></td>
+          <td><%= faNum(it.qty) %></td>
+          <td class="l"><%= Number(it.unitPrice).toLocaleString('fa-IR') %></td>
+          <td class="l"><b><%= Number(it.lineTotal).toLocaleString('fa-IR') %></b></td>
+        </tr>
+      <% }) %>
+    </tbody>
+  </table>
+
+  <!-- جمع‌بندی -->
+  <div class="inv-sum">
+    <table>
+      <tr><td>جمع کل (تومان)</td><td class="l"><b><%= Number(invoice.subtotal).toLocaleString('fa-IR') %></b></td></tr>
+      <tr><td>تخفیف (تومان)</td><td class="l"><b><%= Number(invoice.discount).toLocaleString('fa-IR') %></b></td></tr>
+      <tr class="grand"><td>جمع قابل پرداخت (تومان)</td><td class="l"><%= Number(invoice.total).toLocaleString('fa-IR') %></td></tr>
+    </table>
+  </div>
+
+  <!-- شرایط فروش + توضیحات -->
+  <div class="inv-box" style="margin-top:.6rem">
+    <div>شرایط و نحوه فروش:
+      نقدی <span class="pay-check <%= invoice.payment === 'نقدی' ? 'on' : '' %>"></span>
+      &nbsp;&nbsp;غیرنقدی <span class="pay-check <%= invoice.payment !== 'نقدی' ? 'on' : '' %>"></span>
+    </div>
+    <div>توضیحات: <b><%= invoice.notes || '—' %></b></div>
+  </div>
+
+  <!-- امضا -->
+  <div class="inv-sign">
+    <div>مهر و امضای فروشنده<div class="sig">مهر فروشگاه</div></div>
+    <div>مهر و امضای خریدار<div class="sig">تحویل کالا مورد تأیید است</div></div>
+  </div>
+  <p style="text-align:center;font-size:10.5px;color:#666;margin-top:.8rem">از اعتماد شما سپاسگزاریم — لطفاً این صورتحساب را جهت استفاده از ضمانت نزد خود نگه دارید.</p>
+</div>
+</div>
+
+<%- include('../partials/footer') %>

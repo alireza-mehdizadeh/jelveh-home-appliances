@@ -1,0 +1,21 @@
+{
+  "name": "jelveh-home-appliances",
+  "version": "1.0.0",
+  "description": "سیستم مدیریت فروشگاه لوازم خانگی جلوه",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js",
+    "seed": "node seed.js",
+    "postinstall": "node -e \"require('fs').mkdirSync('public/js',{recursive:true});require('fs').copyFileSync('node_modules/lucide/dist/umd/lucide.min.js','public/js/lucide.min.js')\""
+  },
+  "dependencies": {
+    "dotenv": "^16.4.5",
+    "ejs": "^3.1.10",
+    "express": "^4.19.2",
+    "express-session": "^1.18.0",
+    "lucide": "^1.52.0",
+    "method-override": "^3.0.0",
+    "mysql2": "^3.24.5"
+  }
+}

@@ -1,0 +1,200 @@
+<%- include('../partials/header') %>
+
+<div class="page-hero no-print">
+  <div><h2><i data-lucide="receipt-text" class="ico-lg"></i>صدور فاکتور جدید</h2><p>مشتری، کالاها، تخفیف و شرایط فروش را مشخص کنید</p></div>
+</div>
+
+<form id="invoiceForm" action="/invoices" method="POST" class="grid lg:grid-cols-3 gap-3">
+  <input type="hidden" name="items" id="itemsJson" />
+
+  <div class="space-y-3">
+    <div class="card">
+      <div class="section-label">مشتری</div>
+      <label class="label">جست‌وجو با شماره تماس</label>
+      <div class="flex gap-2">
+        <input id="phoneSearch" class="input mono" dir="ltr" placeholder="0912..." onkeydown="if(event.key==='Enter'){event.preventDefault();searchCustomer();}" />
+        <button type="button" class="btn-secondary" onclick="searchCustomer()"><i data-lucide="search" class="ico-sm"></i>یافتن</button>
+      </div>
+      <div id="searchResult" class="text-xs mt-2"></div>
+
+      <label class="label mt-3">انتخاب از لیست مشتریان</label>
+      <select id="customerId" name="customerId" class="input">
+        <option value="">— انتخاب کنید —</option>
+        <% customers.forEach(c => { %>
+          <option value="<%= c.id %>" <%= preselected===c.id?'selected':'' %>><%= c.name %> — <%= c.phone %></option>
+        <% }) %>
+      </select>
+      <div id="customerCard" class="hidden mt-2 rounded-xl p-3 text-xs" style="background:var(--accent-soft);border:1px solid rgba(124,58,237,.35)"></div>
+
+      <label class="flex items-center gap-2 text-xs font-semibold cursor-pointer mt-3">
+        <input type="checkbox" id="newCustomerToggle" class="w-4 h-4 accent-violet-600" onchange="document.getElementById('newCustomerBox').classList.toggle('hidden', !this.checked)" />
+        <i data-lucide="user-plus" class="ico-sm"></i>مشتری جدید است؟ (ثبت در همین صفحه)
+      </label>
+      <div id="newCustomerBox" class="hidden mt-2">
+        <div class="card-inner space-y-2">
+          <input name="newCustomer[name]" class="input" placeholder="نام مشتری *" />
+          <input name="newCustomer[phone]" class="input mono" dir="ltr" placeholder="شماره تماس *" />
+          <input name="newCustomer[nationalId]" class="input mono" dir="ltr" placeholder="کد ملی" />
+          <input name="newCustomer[address]" class="input" placeholder="آدرس" />
+          <textarea name="newCustomer[notes]" class="input" rows="2" placeholder="توضیحات"></textarea>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="section-label">شرایط فروش</div>
+      <div class="grid grid-cols-2 gap-2">
+        <div>
+          <label class="label">نحوه فروش</label>
+          <select name="payment" class="input">
+            <option value="نقدی">نقدی</option>
+            <option value="غیرنقدی">غیرنقدی (نسیه)</option>
+          </select>
+        </div>
+        <div>
+          <label class="label">تخفیف فاکتور (تومان)</label>
+          <input id="discountInput" name="discount" type="number" min="0" value="0" dir="ltr" class="input mono" oninput="render()" />
+        </div>
+      </div>
+      <div class="flex flex-wrap items-center gap-1.5 mt-2">
+        <span class="text-[11px] faint ml-1 flex items-center gap-1"><i data-lucide="percent" class="ico-sm"></i>تخفیف درصدی:</span>
+        <% [0, 5, 10, 15, 20].forEach(p => { %>
+          <button type="button" class="btn-xs" onclick="applyPercent(<%= p %>)"><%= p.toLocaleString('fa-IR') %>٪</button>
+        <% }) %>
+      </div>
+      <label class="label mt-3">توضیحات فاکتور</label>
+      <textarea name="invoiceNotes" class="input" rows="2" placeholder="مثلاً: تسویه در دو مرحله..."></textarea>
+    </div>
+  </div>
+
+  <div class="card lg:col-span-2 h-fit">
+    <div class="section-label">اقلام فاکتور</div>
+    <div class="flex gap-2 mb-3">
+      <select id="productSelect" class="input flex-1">
+        <option value="">— انتخاب کالا —</option>
+        <% products.forEach(p => { %>
+          <option value="<%= p.id %>" data-name="<%= p.name %>" data-stock="<%= p.stock %>" data-price="<%= p.salePrice %>">
+            <%= p.name %> — موجودی: <%= p.stock %> — <%= Number(p.salePrice).toLocaleString('fa-IR') %> تومان
+          </option>
+        <% }) %>
+      </select>
+      <button type="button" class="btn-secondary" onclick="addProduct()"><i data-lucide="plus" class="ico-sm"></i>افزودن</button>
+    </div>
+    <% if (products.length === 0) { %>
+      <div class="alert alert-error mb-3"><i data-lucide="circle-alert" class="ico"></i><span>هنوز کالایی ثبت نشده است. ابتدا از <a href="/products/new" class="underline font-bold">اینجا</a> کالا اضافه کنید.</span></div>
+    <% } %>
+    <div class="table-wrap">
+      <table class="table" id="linesTable">
+        <thead><tr><th>کالا</th><th>قیمت واحد</th><th>تعداد</th><th>جمع</th><th></th></tr></thead>
+        <tbody id="linesBody"></tbody>
+      </table>
+    </div>
+    <div class="card-inner !p-0 mt-3 overflow-hidden">
+      <div class="flex justify-between px-4 py-2 text-sm">
+        <span class="muted">جمع اقلام</span><b id="subTotal" class="mono">۰ تومان</b>
+      </div>
+      <div class="flex justify-between px-4 py-2 text-sm" style="border-top:1px solid var(--line-soft);background:rgba(251,191,36,.05)">
+        <span class="flex items-center gap-1" style="color:var(--amber)"><i data-lucide="badge-percent" class="ico-sm"></i>تخفیف فاکتور</span><b id="discView" class="mono" style="color:var(--amber)">۰ تومان</b>
+      </div>
+      <div class="flex justify-between items-center px-4 py-3" style="border-top:1px solid var(--line);background:var(--accent)">
+        <span class="font-bold text-white text-sm">جمع کل قابل پرداخت</span>
+        <span id="grandTotal" class="font-extrabold text-white text-xl mono">۰ تومان</span>
+      </div>
+    </div>
+    <button type="submit" class="btn-primary w-full !py-3 mt-3"><i data-lucide="check" class="ico"></i>ثبت فاکتور و کسر از موجودی</button>
+  </div>
+</form>
+
+<script>
+const products = <%- JSON.stringify(products.map(p => ({ id: p.id, name: p.name, stock: p.stock, salePrice: p.salePrice }))) %>;
+const customers = <%- JSON.stringify(customers) %>;
+let lines = [];
+const fa = n => Number(n || 0).toLocaleString('fa-IR');
+
+function subtotal() { return lines.reduce((s, l) => s + l.qty * l.price, 0); }
+function discount() { return Math.min(Math.max(parseInt(document.getElementById('discountInput').value) || 0, 0), subtotal()); }
+function applyPercent(p) {
+  document.getElementById('discountInput').value = Math.round(subtotal() * p / 100);
+  render();
+}
+
+function renderCustomerCard() {
+  const id = document.getElementById('customerId').value;
+  const box = document.getElementById('customerCard');
+  const c = customers.find(x => x.id === id);
+  if (!c) { box.classList.add('hidden'); return; }
+  box.classList.remove('hidden');
+  box.innerHTML = `<b>${c.name}</b> — <span dir="ltr" class="mono">${c.phone}</span><br><span class="muted">${c.address || ''}${c.nationalId ? ' | کد ملی: ' + c.nationalId : ''}</span>`;
+}
+document.getElementById('customerId').addEventListener('change', renderCustomerCard);
+renderCustomerCard();
+
+async function searchCustomer() {
+  const phone = document.getElementById('phoneSearch').value.trim();
+  const box = document.getElementById('searchResult');
+  if (!phone) { box.innerHTML = '<span style="color:var(--red)">شماره تماس را وارد کنید.</span>'; return; }
+  box.innerHTML = '<span class="muted">در حال جست‌وجو...</span>';
+  const r = await fetch('/api/customers/search?phone=' + encodeURIComponent(phone));
+  const d = await r.json();
+  if (d.found) {
+    document.getElementById('customerId').value = d.customer.id;
+    renderCustomerCard();
+    box.innerHTML = `<span style="color:var(--green)" class="font-semibold">یافت شد: ${d.customer.name}</span>`;
+  } else {
+    box.innerHTML = '<span style="color:var(--amber)">یافت نشد — تیک «مشتری جدید» را بزنید و در همین صفحه ثبت کنید.</span>';
+    document.getElementById('newCustomerToggle').checked = true;
+    document.getElementById('newCustomerBox').classList.remove('hidden');
+  }
+}
+
+function addProduct() {
+  const id = document.getElementById('productSelect').value;
+  if (!id) return;
+  const p = products.find(x => x.id === id);
+  if (!p) return;
+  if (lines.some(l => l.productId === id)) { alert('این کالا قبلاً اضافه شده است.'); return; }
+  if (Number(p.stock) <= 0) { alert('موجودی این کالا صفر است.'); return; }
+  lines.push({ productId: id, name: p.name, price: Number(p.salePrice), max: Number(p.stock), qty: 1 });
+  render();
+}
+function setQty(i, v) {
+  const l = lines[i];
+  v = parseInt(v) || 0;
+  if (v < 1) v = 1;
+  if (v > l.max) { alert(`حداکثر موجودی «${l.name}» برابر ${l.max} است.`); v = l.max; }
+  l.qty = v;
+  render();
+}
+function removeLine(i) { lines.splice(i, 1); render(); }
+
+function render() {
+  const body = document.getElementById('linesBody');
+  body.innerHTML = lines.length === 0
+    ? '<tr><td colspan="5"><div class="empty">کالایی انتخاب نشده است.</div></td></tr>'
+    : lines.map((l, i) => `
+      <tr>
+        <td class="font-semibold">${l.name}<br><span class="text-[11px] faint">موجودی: ${fa(l.max)}</span></td>
+        <td class="whitespace-nowrap mono text-xs">${fa(l.price)} ت</td>
+        <td><input type="number" min="1" max="${l.max}" value="${l.qty}" oninput="setQty(${i}, this.value)" class="input mono !w-20 text-center !py-1.5" /></td>
+        <td class="font-bold whitespace-nowrap mono">${fa(l.qty * l.price)} ت</td>
+        <td><button type="button" class="btn-xs-danger" onclick="removeLine(${i})">حذف</button></td>
+      </tr>`).join('');
+  const st = subtotal(), dc = discount();
+  document.getElementById('subTotal').textContent = fa(st) + ' تومان';
+  document.getElementById('discView').textContent = '− ' + fa(dc) + ' تومان';
+  document.getElementById('grandTotal').textContent = fa(st - dc) + ' تومان';
+  document.getElementById('discountInput').value = dc;
+  document.getElementById('itemsJson').value = JSON.stringify(lines.map(l => ({ productId: l.productId, qty: l.qty })));
+}
+render();
+
+document.getElementById('invoiceForm').addEventListener('submit', function (e) {
+  render();
+  if (lines.length === 0) { e.preventDefault(); alert('حداقل یک کالا انتخاب کنید.'); return; }
+  const cid = document.getElementById('customerId').value;
+  const isNew = document.getElementById('newCustomerToggle').checked;
+  if (!cid && !isNew) { e.preventDefault(); alert('مشتری را انتخاب کنید یا مشتری جدید ثبت کنید.'); }
+});
+</script>
+
+<%- include('../partials/footer') %>

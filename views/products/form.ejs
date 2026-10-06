@@ -1,0 +1,31 @@
+<%- include('../partials/header') %>
+<div class="card max-w-2xl mx-auto">
+  <div class="section-label">مشخصات کالا</div>
+  <form action="<%= formAction %>" method="POST" class="grid sm:grid-cols-2 gap-3">
+    <div class="sm:col-span-2">
+      <label class="label">نام کالا <span class="req">*</span></label>
+      <input name="name" class="input" value="<%= product.name || '' %>" placeholder="مثلاً یخچال فریزر ۲۲ فوت" required />
+    </div>
+    <div>
+      <label class="label">موجودی (عدد) <span class="req">*</span></label>
+      <input name="stock" type="number" min="0" class="input mono" value="<%= product.stock ?? 0 %>" required />
+    </div>
+    <div>
+      <label class="label">محل خرید / تأمین‌کننده</label>
+      <input name="supplier" class="input" value="<%= product.supplier || '' %>" placeholder="مثلاً بازار، آقای ..." />
+    </div>
+    <div>
+      <label class="label">قیمت خرید (تومان) — داخلی</label>
+      <input name="purchasePrice" type="number" min="0" class="input mono" dir="ltr" value="<%= product.purchasePrice ?? '' %>" placeholder="25000000" />
+    </div>
+    <div>
+      <label class="label">قیمت فروش (تومان) <span class="req">*</span></label>
+      <input name="salePrice" type="number" min="0" class="input mono" dir="ltr" value="<%= product.salePrice ?? '' %>" placeholder="28500000" required />
+    </div>
+    <div class="sm:col-span-2 flex gap-2">
+      <button class="btn-primary flex-1"><i data-lucide="check" class="ico"></i>ذخیره کالا</button>
+      <a href="/products" class="btn-ghost">انصراف</a>
+    </div>
+  </form>
+</div>
+<%- include('../partials/footer') %>

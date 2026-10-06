@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title><%= typeof title !== 'undefined' ? title + ' | ' : '' %><%= store.name %></title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+  <script src="/js/lucide.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script>
+    tailwind.config = { theme: { extend: { fontFamily: { vazir: ['Vazirmatn', 'Tahoma', 'sans-serif'] } } } }
+  </script>
+  <link rel="stylesheet" href="/css/style.css" />
+</head>
+<body class="font-vazir min-h-screen" style="font-family:'Vazirmatn',Tahoma,sans-serif">
+<div class="flex min-h-screen">
+  <div id="sideOverlay" class="hidden md:hidden fixed inset-0 z-10" onclick="toggleSidebar(false)"></div>
+  <aside id="sidebar" class="sidebar w-60 shrink-0 flex flex-col fixed inset-y-0 right-0 z-20 transition-transform max-md:translate-x-full">
+    <div class="px-4 pt-4 pb-3 flex items-center gap-2.5">
+      <div class="brand-badge w-9 h-9 rounded-xl flex items-center justify-center text-lg font-extrabold text-white">ج</div>
+      <div class="min-w-0">
+        <div class="font-bold text-[13px] leading-5 truncate"><%= store.name %></div>
+        <div class="text-[10px] faint">پنل مدیریت فروشگاه</div>
+      </div>
+    </div>
+    <div class="px-4 pb-2">
+      <div class="side-search flex items-center gap-2 px-3 py-2">
+        <i data-lucide="search" class="ico-sm faint"></i>
+        <input id="navSearch" placeholder="جست‌وجو در منو..." oninput="filterNav(this.value)" />
+      </div>
+    </div>
+    <nav id="mainNav" class="px-3 pb-3 space-y-0.5 text-sm flex-1 overflow-y-auto">
+      <div class="nav-sec">مدیریت</div>
+      <a href="/" data-nav="داشبورد" class="navlink <%= currentPath==='/'?'active':'' %>"><i data-lucide="layout-dashboard" class="ico"></i>داشبورد</a>
+      <a href="/invoices/new" data-nav="صدور فاکتور جدید فروش" class="navlink <%= currentPath==='/invoices/new'?'active':'' %>"><i data-lucide="receipt-text" class="ico"></i>صدور فاکتور جدید</a>
+      <a href="/invoices" data-nav="فاکتورها لیست صورتحساب" class="navlink <%= currentPath.startsWith('/invoices') && currentPath!=='/invoices/new'?'active':'' %>"><i data-lucide="scroll-text" class="ico"></i>فاکتورها</a>
+      <div class="nav-sec">انبار و مشتریان</div>
+      <a href="/products" data-nav="کالاها موجودی انبار محصول" class="navlink <%= currentPath.startsWith('/products')?'active':'' %>"><i data-lucide="package" class="ico"></i>کالاها و موجودی</a>
+      <a href="/customers" data-nav="مشتریان خریدار" class="navlink <%= currentPath.startsWith('/customers')?'active':'' %>"><i data-lucide="users" class="ico"></i>مشتریان</a>
+      <div id="navEmpty" class="hidden empty !py-3 text-xs">موردی یافت نشد.</div>
+    </nav>
+    <div class="p-3 border-t" style="border-color:var(--line)">
+      <div class="flex items-center gap-2 px-2 py-1.5">
+        <div class="w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold text-white" style="background:#3f3f46"><%= user.username.charAt(0) %></div>
+        <div class="text-xs min-w-0"><div class="font-bold text-sm truncate" style="color:var(--txt)"><%= user.username %></div><div class="faint text-[10px]">مدیر فروشگاه</div></div>
+      </div>
+      <form action="/logout" method="POST" class="mt-2"><button class="btn-ghost w-full !text-xs"><i data-lucide="log-out" class="ico-sm"></i>خروج از سیستم</button></form>
+    </div>
+  </aside>
+
+  <div class="flex-1 md:mr-60 min-w-0 flex flex-col">
+    <header class="topbar sticky top-0 z-10 no-print">
+      <div class="px-4 md:px-6 py-3 flex items-center justify-between gap-3">
+        <div class="flex items-center gap-3 min-w-0">
+          <button class="md:hidden btn-ghost !px-3" onclick="toggleSidebar()" aria-label="منو"><i data-lucide="menu" class="ico"></i></button>
+          <div class="text-[13px] muted truncate">
+            <span class="faint">جلوه</span><span class="faint mx-1.5">/</span><b style="color:var(--txt)"><%= typeof title !== 'undefined' ? title : '' %></b>
+          </div>
+        </div>
+        <div class="flex items-center gap-2">
+          <span class="hidden sm:flex items-center gap-1.5 text-[11px] faint"><i data-lucide="calendar" class="ico-sm"></i><%= new Date().toLocaleDateString('fa-IR', { weekday: 'long', day: 'numeric', month: 'long' }) %></span>
+          <a href="/invoices/new" class="btn-primary !text-xs"><i data-lucide="plus" class="ico-sm"></i>فاکتور جدید</a>
+        </div>
+      </div>
+    </header>
+    <main class="flex-1 px-4 md:px-6 py-4 md:py-6 w-full max-w-6xl mx-auto">
+      <% if (flash) { %>
+        <div class="mb-4 alert <%= flash.type==='error' ? 'alert-error' : 'alert-ok' %>"><i data-lucide="<%= flash.type==='error' ? 'circle-alert' : 'check' %>" class="ico"></i><span><%= flash.text %></span></div>
+      <% } %>
+      <script>
+        function toggleSidebar(force) {
+          const sb = document.getElementById('sidebar');
+          const ov = document.getElementById('sideOverlay');
+          const show = force !== undefined ? force : sb.classList.contains('max-md:translate-x-full');
+          sb.classList.toggle('max-md:translate-x-full', !show);
+          ov.classList.toggle('hidden', !show);
+        }
+        document.querySelectorAll('#mainNav .navlink').forEach(a => a.addEventListener('click', () => {
+          if (window.innerWidth < 768) toggleSidebar(false);
+        }));
+        function filterNav(q) {
+          q = (q || '').trim();
+          let visible = 0;
+          document.querySelectorAll('#mainNav .navlink').forEach(a => {
+            const hit = !q || (a.dataset.nav || '').includes(q) || a.textContent.includes(q);
+            a.style.display = hit ? '' : 'none';
+            if (hit) visible++;
+          });
+          document.getElementById('navEmpty').classList.toggle('hidden', visible > 0);
+        }
+      </script>

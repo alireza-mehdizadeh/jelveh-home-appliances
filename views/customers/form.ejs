@@ -1,0 +1,32 @@
+<%- include('../partials/header') %>
+<div class="card max-w-2xl mx-auto">
+  <div class="section-label">مشخصات مشتری</div>
+  <form action="<%= formAction %>" method="POST" class="grid sm:grid-cols-2 gap-3">
+    <input type="hidden" name="redirect" value="<%= typeof redirectTo !== 'undefined' ? redirectTo : '' %>" />
+    <div>
+      <label class="label">نام مشتری <span class="req">*</span></label>
+      <input name="name" class="input" value="<%= customer.name || '' %>" placeholder="نام و نام خانوادگی" required />
+    </div>
+    <div>
+      <label class="label">شماره تماس (موبایل) <span class="req">*</span></label>
+      <input name="phone" class="input mono" dir="ltr" value="<%= customer.phone || '' %>" placeholder="0912..." required />
+    </div>
+    <div>
+      <label class="label">کد ملی</label>
+      <input name="nationalId" class="input mono" dir="ltr" value="<%= customer.nationalId || '' %>" />
+    </div>
+    <div>
+      <label class="label">آدرس</label>
+      <input name="address" class="input" value="<%= customer.address || '' %>" placeholder="شهر، خیابان، ..." />
+    </div>
+    <div class="sm:col-span-2">
+      <label class="label">توضیحات / یادداشت</label>
+      <textarea name="notes" class="input" rows="3" placeholder="توضیحات تکمیلی..."><%= customer.notes || '' %></textarea>
+    </div>
+    <div class="sm:col-span-2 flex gap-2">
+      <button class="btn-primary flex-1"><i data-lucide="check" class="ico"></i>ذخیره مشتری</button>
+      <a href="/customers" class="btn-ghost">انصراف</a>
+    </div>
+  </form>
+</div>
+<%- include('../partials/footer') %>
