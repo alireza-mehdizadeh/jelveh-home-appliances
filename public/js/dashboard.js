@@ -17,22 +17,37 @@
   var Chart = window.Chart;
   var css = getComputedStyle(document.documentElement);
   var color = function (name, fallback) { return (css.getPropertyValue(name) || '').trim() || fallback; };
-  var muted = color('--muted', '#a1a1aa');
-  var accent = '#6ea8ff';
-  var red = color('--red', '#f87171');
+  var muted = color('--muted', '#9fb5a9');
+  var accent = color('--accent', '#1ee68a');
+  var rgb = color('--accent-rgb', '30, 230, 138');
+  var red = color('--red', '#ff5c64');
+  var panel = color('--panel', '#08120d');
+  var a = function (alpha) { return 'rgba(' + rgb + ',' + alpha + ')'; };
+  var redA = function (alpha) { return 'rgba(255,92,100,' + alpha + ')'; };
+  // ناحیه زیر منحنی با گرادیان عمودی (مثل طرح مرجع)
+  var areaFill = function (fn, top) {
+    return function (c) {
+      var area = c.chart.chartArea;
+      if (!area) return fn(top / 2);
+      var g = c.chart.ctx.createLinearGradient(0, area.top, 0, area.bottom);
+      g.addColorStop(0, fn(top));
+      g.addColorStop(1, fn(0));
+      return g;
+    };
+  };
 
   Chart.defaults.font.family = getComputedStyle(document.body).fontFamily;
   Chart.defaults.color = muted;
-  Chart.defaults.borderColor = 'rgba(255,255,255,.06)';
+  Chart.defaults.borderColor = a(0.08);
   Chart.defaults.animation = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? false : Chart.defaults.animation;
 
-  var grid = { color: 'rgba(255,255,255,.05)' };
+  var grid = { color: a(0.07) };
   var truncate = function (n) { return function (v) { var l = this.getLabelForValue(v); return l.length > n ? l.slice(0, n) + '…' : l; }; };
   var tooltip = function (unit) {
     return {
       rtl: true, textDirection: 'rtl',
-      backgroundColor: '#1c1c21', borderColor: 'rgba(255,255,255,.12)', borderWidth: 1,
-      titleColor: '#fff', bodyColor: '#e4e4e7', padding: 10, cornerRadius: 10,
+      backgroundColor: '#0c1913', borderColor: a(0.35), borderWidth: 1,
+      titleColor: '#fff', bodyColor: '#e6f2eb', padding: 10, cornerRadius: 10,
       callbacks: {
         // c.raw مقدار واقعی داده است (در نمودار افقی c.parsed.y اندیس است، نه مقدار)
         label: function (c) { return ' ' + (c.dataset.label || c.label || '') + ': ' + fa(c.raw) + (unit ? ' ' + unit : ''); }
@@ -51,17 +66,16 @@
       labels: daily.map(function (d) { return d.label; }),
       datasets: [{
         label: 'فروش', data: daily.map(function (d) { return d.total; }),
-        borderColor: accent, borderWidth: 2, pointRadius: 0, pointHoverRadius: 4,
+        borderColor: accent, borderWidth: 2.5, pointRadius: 0, pointHoverRadius: 5,
+        pointHoverBackgroundColor: '#fff', pointHoverBorderColor: accent, pointHoverBorderWidth: 3,
         cubicInterpolationMode: 'monotone', // منحنی نرم بدون ساختن قله/دره ساختگی
-        fill: true,
-        backgroundColor: function (c) {
-          var area = c.chart.chartArea;
-          if (!area) return 'rgba(53,120,246,.15)';
-          var g = c.chart.ctx.createLinearGradient(0, area.top, 0, area.bottom);
-          g.addColorStop(0, 'rgba(53,120,246,.35)');
-          g.addColorStop(1, 'rgba(53,120,246,0)');
-          return g;
-        }
+        fill: true, backgroundColor: areaFill(a, 0.32), order: 1
+      }, {
+        label: 'هزینه‌ها', data: daily.map(function (d) { return d.expenses || 0; }),
+        borderColor: red, borderWidth: 2, pointRadius: 0, pointHoverRadius: 4,
+        pointHoverBackgroundColor: '#fff', pointHoverBorderColor: red, pointHoverBorderWidth: 3,
+        cubicInterpolationMode: 'monotone',
+        fill: true, backgroundColor: areaFill(redA, 0.18), order: 2
       }]
     },
     options: {
@@ -70,7 +84,7 @@
       plugins: { legend: { display: false }, tooltip: tooltip('تومان') },
       scales: {
         x: { grid: { display: false }, ticks: { maxTicksLimit: monthly ? 12 : 8, font: { size: 10 } } },
-        y: { grid: grid, beginAtZero: true, ticks: { maxTicksLimit: 5, font: { size: 10 }, callback: fa } }
+        y: { grid: grid, border: { display: false }, beginAtZero: true, ticks: { maxTicksLimit: 5, font: { size: 10 }, callback: fa } }
       }
     }
   });
@@ -79,7 +93,7 @@
     type: 'bar',
     data: {
       labels: daily.map(function (d) { return d.label; }),
-      datasets: [{ label: 'تعداد فاکتور', data: daily.map(function (d) { return d.count; }), backgroundColor: 'rgba(255,255,255,.22)', hoverBackgroundColor: 'rgba(255,255,255,.4)', borderRadius: 4 }]
+      datasets: [{ label: 'تعداد فاکتور', data: daily.map(function (d) { return d.count; }), backgroundColor: a(0.45), hoverBackgroundColor: accent, borderRadius: 4 }]
     },
     options: {
       responsive: true, maintainAspectRatio: false,
@@ -99,7 +113,7 @@
       type: 'bar',
       data: {
         labels: top.map(function (t) { return t.name; }),
-        datasets: [{ label: 'تعداد فروش', data: top.map(function (t) { return t.qty; }), backgroundColor: 'rgba(255,255,255,.22)', hoverBackgroundColor: 'rgba(255,255,255,.4)', borderRadius: 6 }]
+        datasets: [{ label: 'تعداد فروش', data: top.map(function (t) { return t.qty; }), backgroundColor: a(0.45), hoverBackgroundColor: accent, borderRadius: 6 }]
       },
       options: {
         indexAxis: 'y', responsive: true, maintainAspectRatio: false,
@@ -115,7 +129,7 @@
       type: 'doughnut',
       data: {
         labels: top.map(function (t) { return t.name; }),
-        datasets: [{ data: top.map(function (t) { return t.revenue; }), backgroundColor: ['#5b93ff', '#3578F6', '#9dc0ff', '#71717a', '#52525b', '#a1a1aa'], borderColor: '#101014', borderWidth: 3 }]
+        datasets: [{ data: top.map(function (t) { return t.revenue; }), backgroundColor: [accent, '#12b56c', '#8ff7c6', '#0b7a48', '#5eead4', '#365c48'], borderColor: panel, borderWidth: 3, hoverOffset: 6 }]
       },
       options: {
         responsive: true, maintainAspectRatio: false, cutout: '62%',
@@ -140,7 +154,7 @@
         labels: stock.map(function (s) { return s.name; }),
         datasets: [{
           label: 'موجودی', data: stock.map(function (s) { return s.stock; }),
-          backgroundColor: stock.map(function (s) { return s.stock <= data.lowStockThreshold ? red : 'rgba(255,255,255,.22)'; }),
+          backgroundColor: stock.map(function (s) { return s.stock <= data.lowStockThreshold ? red : a(0.45); }),
           borderRadius: 6
         }]
       },

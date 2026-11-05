@@ -13,7 +13,7 @@
     <div class="card !p-6 text-center">
       <div class="brand-badge w-12 h-12 mx-auto rounded-2xl flex items-center justify-center text-xl font-extrabold text-white mb-2" aria-hidden="true">ج</div>
       <h1 class="font-extrabold text-lg"><%= store.name %></h1>
-      <p class="text-xs muted mt-1">پرداخت اقساط فاکتور شماره <b><%= faNum(bal.number) %></b> — <%= bal.customerName %></p>
+      <p class="text-xs muted mt-1">پرداخت اقساط فاکتور شماره <b><%= faId(bal.number) %></b> — <%= bal.customerName %></p>
 
       <dl class="balance-grid mt-5">
         <div><dt>جمع فاکتور</dt><dd><%= faNum(bal.total) %></dd></div>

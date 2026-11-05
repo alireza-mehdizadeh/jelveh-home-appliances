@@ -1,0 +1,10 @@
+<%# تغییر نسبت به بازه قبل — پارامترها: t (خروجی change یا null)، vs (برچسب بازه قبل) %>
+<% if (t) { %>
+  <div class="trend <%= t.dir %>">
+    <span class="trend-ico"><%- icon(t.dir === 'up' ? 'arrow-up-right' : t.dir === 'down' ? 'arrow-down-right' : 'minus', 'ico-sm') %></span>
+    <bdi dir="ltr"><%= faPct(t.pct, { signed: true }) %></bdi>
+    <span class="vs">نسبت به <%= vs %></span>
+  </div>
+<% } else if (vs) { %>
+  <div class="trend flat"><span class="trend-ico"><%- icon('minus', 'ico-sm') %></span><span class="vs">داده‌ای از <%= vs %> برای مقایسه نیست</span></div>
+<% } %>

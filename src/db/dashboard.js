@@ -65,6 +65,21 @@ async function periodSeries(period) {
   return { series: list, totals };
 }
 
+/** جمع فروش/تعداد/بهای تمام‌شده/هزینه یک بازه دلخواه (بدون سری زمانی؛ برای مقایسه با بازه قبل) */
+async function rangeTotals({ start, end }) {
+  const [[s]] = await pool.query(
+    'SELECT COALESCE(SUM(total), 0) AS sales, COUNT(*) AS cnt FROM invoices WHERE created_at >= ? AND created_at < ?', [start, end]);
+  const [[c]] = await pool.query(
+    `SELECT COALESCE(SUM(ii.qty * COALESCE(ii.unit_cost, 0)), 0) AS cogs
+     FROM invoice_items ii JOIN invoices i ON i.id = ii.invoice_id WHERE i.created_at >= ? AND i.created_at < ?`, [start, end]);
+  const [[e]] = await pool.query(
+    'SELECT COALESCE(SUM(amount), 0) AS amount FROM expenses WHERE spent_at >= ? AND spent_at < ?', [start, end]);
+  const sales = Number(s.sales);
+  const cogs = Number(c.cogs);
+  const expenses = Number(e.amount);
+  return { sales, count: Number(s.cnt), cogs, expenses, grossProfit: sales - cogs, netProfit: sales - cogs - expenses };
+}
+
 /** پرفروش‌ترین کالاها بر اساس تعداد در بازه */
 async function topProducts(period, limit = 6) {
   const [rows] = await pool.query(
@@ -83,4 +98,4 @@ async function oldestDate() {
   return r.d ? new Date(r.d) : null;
 }
 
-module.exports = { globalStats, periodSeries, topProducts, oldestDate };
+module.exports = { rangeTotals, globalStats, periodSeries, topProducts, oldestDate };

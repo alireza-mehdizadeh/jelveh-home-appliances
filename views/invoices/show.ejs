@@ -14,10 +14,10 @@
 </div>
 
 <div class="paper-stage">
-<article class="invoice-paper" aria-label="صورتحساب شماره <%= faNum(invoice.number) %>">
+<article class="invoice-paper" aria-label="صورتحساب شماره <%= faId(invoice.number) %>">
   <h1 class="inv-head-title">صورتحساب فروش کالا و خدمات</h1>
   <div class="inv-meta">
-    <div>شماره صورتحساب: <b><%= faNum(invoice.number) %></b></div>
+    <div>شماره صورتحساب: <b><%= faId(invoice.number) %></b></div>
     <div>تاریخ: <b><%= faDateOnly(invoice.createdAt) %></b> — ساعت <%= faTime(invoice.createdAt) %></div>
   </div>
 

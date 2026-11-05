@@ -9,7 +9,7 @@ const sms = require('../services/sms');
 const jalali = require('../lib/jalali');
 const { pageParam, paginate } = require('../lib/paginate');
 const { UserError } = require('../lib/http-error');
-const { faNum } = require('../lib/format');
+const { faNum, faId } = require('../lib/format');
 
 const router = express.Router();
 const newRequestId = () => crypto.randomBytes(16).toString('base64url');
@@ -129,8 +129,8 @@ router.post('/', async (req, res) => {
     return renderNew(res, { draft, errors: fieldErrors, formError: err.message, status: 422 });
   }
 
-  if (result.duplicate) req.flash('success', `این فاکتور قبلاً با شماره ${faNum(result.number)} ثبت شده بود و دوباره ثبت نشد.`);
-  else req.flash('success', `فاکتور شماره ${faNum(result.number)} ثبت شد و موجودی کالاها کسر گردید.`);
+  if (result.duplicate) req.flash('success', `این فاکتور قبلاً با شماره ${faId(result.number)} ثبت شده بود و دوباره ثبت نشد.`);
+  else req.flash('success', `فاکتور شماره ${faId(result.number)} ثبت شد و موجودی کالاها کسر گردید.`);
   res.redirect(`/invoices/${encodeURIComponent(result.id)}`);
 });
 
@@ -145,7 +145,7 @@ async function show(req, res, printMode, { paymentErrors = {}, paymentInput = nu
     ? await Promise.all([db.payments.balance(invoice.id), db.payments.listForInvoice(invoice.id), sms.history(invoice.id, 8)])
     : [null, [], []];
   res.status(status).render('invoices/show', {
-    title: `${printMode ? 'چاپ' : 'مشاهده'} فاکتور ${faNum(invoice.number)}`,
+    title: `${printMode ? 'چاپ' : 'مشاهده'} فاکتور ${faId(invoice.number)}`,
     invoice,
     printMode,
     balance,
@@ -268,7 +268,7 @@ router.post('/:id/pay-link', async (req, res) => {
 
 router.delete('/:id', async (req, res) => {
   const removed = await db.invoices.remove(req.params.id);
-  if (removed) req.flash('success', `فاکتور شماره ${faNum(removed.number)} حذف و موجودی کالاهایش به انبار برگشت.`);
+  if (removed) req.flash('success', `فاکتور شماره ${faId(removed.number)} حذف و موجودی کالاهایش به انبار برگشت.`);
   else req.flash('error', 'فاکتور یافت نشد یا قبلاً حذف شده است.');
   res.redirect('/invoices');
 });

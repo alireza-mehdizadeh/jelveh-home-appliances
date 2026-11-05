@@ -72,9 +72,18 @@ async function summary() {
   const [[r]] = await pool.query(
     `SELECT COUNT(CASE WHEN i.total > COALESCE(p.paid, 0) THEN 1 END) AS open_count,
             COALESCE(SUM(GREATEST(i.total - COALESCE(p.paid, 0), 0)), 0) AS outstanding,
-            COALESCE(SUM(p.pending_count), 0) AS pending_count
+            COALESCE(SUM(p.pending_count), 0) AS pending_count,
+            COALESCE(SUM(i.total), 0) AS credit_total,
+            COALESCE(SUM(LEAST(COALESCE(p.paid, 0), i.total)), 0) AS collected
      ${BASE}`);
-  return { openCount: Number(r.open_count), outstanding: Number(r.outstanding), pendingCount: Number(r.pending_count) };
+  const creditTotal = Number(r.credit_total);
+  const collected = Number(r.collected);
+  return {
+    openCount: Number(r.open_count), outstanding: Number(r.outstanding), pendingCount: Number(r.pending_count),
+    creditTotal, collected,
+    // نرخ وصول: سهم پرداخت‌های تأییدشده از کل فروش اقساطی (null وقتی فروش اقساطی نیست)
+    collectionRate: creditTotal > 0 ? (collected / creditTotal) * 100 : null
+  };
 }
 
 module.exports = { list, summary };

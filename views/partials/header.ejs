@@ -29,10 +29,10 @@
 <div class="flex min-h-screen">
   <div id="sideOverlay" class="side-overlay md:hidden" hidden data-sidebar-close></div>
   <aside id="sidebar" class="sidebar w-60 shrink-0 flex flex-col fixed inset-y-0 right-0 z-30 no-print" aria-label="منوی اصلی">
-    <div class="px-4 pt-4 pb-3 flex items-center gap-2.5">
-      <div class="brand-badge w-9 h-9 rounded-xl flex items-center justify-center text-lg font-extrabold text-white" aria-hidden="true">ج</div>
+    <div class="px-4 pt-5 pb-4 flex items-center gap-2.5">
+      <div class="brand-badge w-10 h-10 rounded-xl flex items-center justify-center text-lg font-extrabold" aria-hidden="true">ج</div>
       <div class="min-w-0">
-        <div class="font-bold text-[13px] leading-5 truncate" title="<%= store.name %>"><%= store.name %></div>
+        <div class="brand-name font-extrabold text-[14px] leading-6 truncate" title="<%= store.name %>"><%= store.name %></div>
         <div class="text-[10px] faint">پنل مدیریت فروشگاه</div>
       </div>
     </div>
@@ -54,8 +54,8 @@
       <% }) %>
       <p id="navEmpty" class="empty !py-3 text-xs" hidden>موردی یافت نشد.</p>
     </nav>
-    <div class="p-3 border-t" style="border-color:var(--line)">
-      <div class="flex items-center gap-2 px-2 py-1.5">
+    <div class="p-3">
+      <div class="side-user flex items-center gap-2 px-2.5 py-2">
         <div class="avatar" aria-hidden="true"><%- icon('user', 'ico-sm') %></div>
         <div class="text-xs min-w-0"><div class="font-bold text-sm truncate" style="color:var(--txt)">مدیر فروشگاه</div><div class="faint text-[11px]"><bdi dir="ltr"><%= faDigits(user.phone) %></bdi></div></div>
       </div>
@@ -80,6 +80,13 @@
           <% if (currentPath !== '/invoices/new') { %>
             <a href="/invoices/new" class="btn-primary !text-xs"><%- icon('plus', 'ico-sm') %>فاکتور جدید</a>
           <% } %>
+          <div class="user-chip hidden lg:flex">
+            <div class="text-left leading-5">
+              <div class="text-xs font-bold" style="color:var(--txt)">مدیر فروشگاه</div>
+              <div class="text-[10px] faint"><bdi dir="ltr"><%= faDigits(user.phone) %></bdi></div>
+            </div>
+            <div class="avatar" aria-hidden="true"><%- icon('user', 'ico-sm') %></div>
+          </div>
         </div>
       </div>
     </header>

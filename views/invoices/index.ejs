@@ -32,7 +32,7 @@
         <% } %>
         <% invoices.forEach(inv => { %>
           <tr>
-            <td class="font-bold whitespace-nowrap"><a href="/invoices/<%= encodeURIComponent(inv.id) %>" class="link">#<%= faNum(inv.number) %></a></td>
+            <td class="font-bold whitespace-nowrap"><a href="/invoices/<%= encodeURIComponent(inv.id) %>" class="link">#<%= faId(inv.number) %></a></td>
             <td>
               <span class="font-semibold trunc block" style="max-width:180px" title="<%= inv.customer.name %>"><%= inv.customer.name %></span>
               <span dir="ltr" class="mono text-[11px] faint block text-right"><%= inv.customer.phone %></span>
@@ -51,9 +51,9 @@
               <div class="row-actions">
                 <a href="/invoices/<%= encodeURIComponent(inv.id) %>" class="btn-xs-primary"><%- icon('eye', 'ico-sm') %>مشاهده</a>
                 <a href="/invoices/<%= encodeURIComponent(inv.id) %>/print" class="btn-xs" target="_blank" rel="noopener"><%- icon('printer', 'ico-sm') %>چاپ</a>
-                <form action="/invoices/<%= encodeURIComponent(inv.id) %>?_method=DELETE" method="POST" data-confirm="فاکتور شماره <%= faNum(inv.number) %> (<%= inv.customer.name %>) حذف شود؟ موجودی کالاهای آن به انبار برمی‌گردد. این کار قابل بازگشت نیست.">
+                <form action="/invoices/<%= encodeURIComponent(inv.id) %>?_method=DELETE" method="POST" data-confirm="فاکتور شماره <%= faId(inv.number) %> (<%= inv.customer.name %>) حذف شود؟ موجودی کالاهای آن به انبار برمی‌گردد. این کار قابل بازگشت نیست.">
                   <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
-                  <button type="submit" class="btn-xs-danger" aria-label="حذف فاکتور <%= faNum(inv.number) %>"><%- icon('trash-2', 'ico-sm') %>حذف</button>
+                  <button type="submit" class="btn-xs-danger" aria-label="حذف فاکتور <%= faId(inv.number) %>"><%- icon('trash-2', 'ico-sm') %>حذف</button>
                 </form>
               </div>
             </td>

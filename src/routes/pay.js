@@ -10,7 +10,7 @@ const { validateClaim } = require('../lib/validate');
 const { createLimiter } = require('../middleware/rate-limit');
 const { formatCard, formatSheba } = require('../lib/banking');
 const { UserError } = require('../lib/http-error');
-const { faNum } = require('../lib/format');
+const { faId } = require('../lib/format');
 
 const router = express.Router();
 const limiter = createLimiter({ windowMs: 60 * 60 * 1000, max: 6 }); // حداکثر ۶ اعلام واریز در ساعت برای هر IP
@@ -28,7 +28,7 @@ async function load(token) {
 function render(res, bal, { errors = {}, input = null, submitted = false, status = 200 } = {}) {
   const s = settings.get();
   res.status(status).render('pay', {
-    title: `پرداخت فاکتور ${faNum(bal.number)}`,
+    title: `پرداخت فاکتور ${faId(bal.number)}`,
     bal,
     card: { number: formatCard(s.cardNumber), raw: s.cardNumber, holder: s.cardHolder, bank: s.bankName, sheba: formatSheba(s.sheba), shebaRaw: s.sheba },
     errors,

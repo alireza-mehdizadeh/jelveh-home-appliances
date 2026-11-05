@@ -9,7 +9,7 @@
 const config = require('../config');
 const { pool } = require('../db/pool');
 const settings = require('./settings');
-const { faNum } = require('../lib/format');
+const { faNum, faId } = require('../lib/format');
 const { toMobile } = require('../lib/normalize');
 
 const PARAM_MAX = 25;
@@ -121,7 +121,7 @@ async function send({ phone, kind, invoiceId, text, logText = text, templateId, 
 function sendReminder(bal, { token, origin }) {
   const s = settings.get();
   const vars = {
-    name: bal.customerName, invoice: faNum(bal.number), amount: faNum(bal.remaining),
+    name: bal.customerName, invoice: faId(bal.number), amount: faNum(bal.remaining),
     remaining: faNum(bal.remaining), store: s.storeName, link: payUrl(token, origin)
   };
   return send({
@@ -136,7 +136,7 @@ function sendReminder(bal, { token, origin }) {
 function sendReceipt(bal, amount) {
   const s = settings.get();
   const remaining = Math.max(0, bal.remaining - amount);
-  const vars = { name: bal.customerName, invoice: faNum(bal.number), amount: faNum(amount), remaining: faNum(remaining), store: s.storeName, link: '' };
+  const vars = { name: bal.customerName, invoice: faId(bal.number), amount: faNum(amount), remaining: faNum(remaining), store: s.storeName, link: '' };
   return send({
     phone: bal.customerPhone, kind: 'receipt', invoiceId: bal.invoiceId,
     text: render(s.smsReceiptText, vars),

@@ -61,8 +61,8 @@
           <% } %>
           <% rows.forEach(r => { const pct = r.total ? Math.min(100, Math.round(r.paid / r.total * 100)) : 100; %>
             <tr>
-              <td><% if (r.remaining > 0) { %><input type="checkbox" class="chk" name="ids" value="<%= r.id %>" aria-label="انتخاب فاکتور <%= faNum(r.number) %>" /><% } %></td>
-              <td class="whitespace-nowrap"><a href="/invoices/<%= encodeURIComponent(r.id) %>#payments" class="link font-bold">#<%= faNum(r.number) %></a><div class="text-[11px] faint"><%= faDateOnly(r.createdAt) %></div><% if (r.pendingCount) { %><a href="/invoices/<%= encodeURIComponent(r.id) %>#payments" class="badge badge-amber !text-[10px] mt-1"><%- icon('hourglass', 'ico-sm') %><%= faNum(r.pendingCount) %> واریز در انتظار</a><% } %></td>
+              <td><% if (r.remaining > 0) { %><input type="checkbox" class="chk" name="ids" value="<%= r.id %>" aria-label="انتخاب فاکتور <%= faId(r.number) %>" /><% } %></td>
+              <td class="whitespace-nowrap"><a href="/invoices/<%= encodeURIComponent(r.id) %>#payments" class="link font-bold">#<%= faId(r.number) %></a><div class="text-[11px] faint"><%= faDateOnly(r.createdAt) %></div><% if (r.pendingCount) { %><a href="/invoices/<%= encodeURIComponent(r.id) %>#payments" class="badge badge-amber !text-[10px] mt-1"><%- icon('hourglass', 'ico-sm') %><%= faNum(r.pendingCount) %> واریز در انتظار</a><% } %></td>
               <td>
                 <span class="font-semibold trunc block" style="max-width:170px" title="<%= r.customerName %>"><%= r.customerName %></span>
                 <span dir="ltr" class="mono text-[11px] faint block text-right"><%= r.customerPhone %></span>

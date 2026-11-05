@@ -5,7 +5,7 @@ const db = require('../db');
 const sms = require('../services/sms');
 const { str, cleanText } = require('../lib/normalize');
 const { pageParam, paginate } = require('../lib/paginate');
-const { faNum } = require('../lib/format');
+const { faNum, faId } = require('../lib/format');
 
 const router = express.Router();
 const STATUSES = new Set(['open', 'pending', 'settled', 'all']);
@@ -45,7 +45,7 @@ router.post('/remind', async (req, res) => {
     const token = await db.invoices.ensurePayToken(id);
     const r = await sms.sendReminder(bal, { token, origin: origin(req) });
     if (r.ok) result.sent++;
-    else result.failed.push(`#${faNum(bal.number)}: ${r.error}`);
+    else result.failed.push(`#${faId(bal.number)}: ${r.error}`);
   }
   const parts = [`${faNum(result.sent)} یادآوری ${sms.status().live ? 'ارسال شد' : 'در حالت آزمایشی ثبت شد'}`];
   if (result.skippedRecent) parts.push(`${faNum(result.skippedRecent)} مورد به‌دلیل یادآوری در ۲۴ ساعت گذشته رد شد`);

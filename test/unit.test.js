@@ -125,7 +125,8 @@ test('icons: SVG سمت سرور و خطا برای نام ناشناخته', ()
 const jalali = require('../src/lib/jalali');
 const banking = require('../src/lib/banking');
 const sms = require('../src/services/sms');
-const { resolvePeriod, buckets } = require('../src/lib/period');
+const { resolvePeriod, buckets, previousRange, change } = require('../src/lib/period');
+const { faPct, faId } = require('../src/lib/format');
 
 test('jalali: تبدیل، قالب و بازه ماه', () => {
   const d = jalali.parseDate('۱۴۰۵/۸/۱۴');
@@ -174,4 +175,30 @@ test('validate: پرداخت و اعلام واریز', () => {
   assert.ok(validateClaim({ amount: '10' }, { remaining: 100 }).errors.reference);
   assert.ok(validateExpense({ title: 'x', amount: '1' }).errors.spentAt, 'تاریخ هزینه الزامی');
   assert.ok(validateSettings({ storeName: 'x', cardNumber: '123', smsReminderText: 'a', smsReceiptText: 'b' }).errors.cardNumber);
+});
+
+test('period: بازه قبل و درصد تغییر', () => {
+  const recent = previousRange(resolvePeriod({}));
+  assert.equal(recent.label, '۳۰ روز قبل');
+  assert.equal(Math.round((recent.end - recent.start) / 86400000), 30);
+
+  const esfand = previousRange(resolvePeriod({ y: '1404', m: '1' }));
+  assert.equal(esfand.label, 'ماه قبل');
+  assert.equal(require('../src/lib/jalali').toJalali(esfand.start).jm, 12, 'ماه قبلِ فروردین، اسفند سال قبل است');
+
+  const lastYear = previousRange(resolvePeriod({ y: '1403' }));
+  assert.equal(require('../src/lib/jalali').toJalali(lastYear.start).jy, 1402);
+
+  assert.deepEqual(change(150, 100), { dir: 'up', pct: 50 });
+  assert.equal(change(50, 100).dir, 'down');
+  assert.equal(change(-50, -100).dir, 'up', 'زیان کمتر یعنی بهبود');
+  assert.equal(change(10, 0), null, 'بدون مبنا درصد ساخته نمی‌شود');
+  assert.deepEqual(change(0, 0), { dir: 'flat', pct: 0 });
+  assert.equal(change(10, null), null);
+});
+
+test('format: درصد و شناسه', () => {
+  assert.equal(faPct(12.345, { signed: true }), '+۱۲٫۳٪');
+  assert.equal(faPct(0), '۰٪');
+  assert.equal(faId(1002), '۱۰۰۲');
 });

@@ -10,12 +10,12 @@
   </form>
 </div>
 
-<section class="grid grid-cols-2 lg:grid-cols-5 gap-3 mb-3" aria-label="جمع سال">
-  <div class="card"><div class="stat-lbl">فروش</div><div class="stat-num !text-lg"><%= faNum(totals.sales) %></div></div>
-  <div class="card"><div class="stat-lbl">بهای تمام‌شده کالا</div><div class="stat-num !text-lg muted"><%= faNum(totals.cogs) %></div></div>
-  <div class="card"><div class="stat-lbl">سود ناخالص</div><div class="stat-num !text-lg"><%= faNum(totals.grossProfit) %></div></div>
-  <div class="card"><div class="stat-lbl">هزینه‌ها</div><div class="stat-num !text-lg" style="color:var(--red)"><%= faNum(totals.expenses) %></div></div>
-  <div class="card col-span-2 lg:col-span-1"><div class="stat-lbl">سود خالص سال <%= faDigits(String(jy)) %></div><div class="stat-num !text-lg" style="color:<%= totals.netProfit < 0 ? 'var(--red)' : 'var(--green)' %>"><%= faNum(totals.netProfit) %></div></div>
+<section class="card kpi-strip cols-5 mb-3" aria-label="جمع سال">
+  <div class="kpi"><div class="kpi-lbl"><%- icon('wallet', 'ico-sm') %>فروش</div><div class="kpi-num !text-lg"><%= faNum(totals.sales) %></div></div>
+  <div class="kpi"><div class="kpi-lbl"><%- icon('package', 'ico-sm') %>بهای تمام‌شده کالا</div><div class="kpi-num !text-lg muted"><%= faNum(totals.cogs) %></div></div>
+  <div class="kpi"><div class="kpi-lbl"><%- icon('chart-no-axes-combined', 'ico-sm') %>سود ناخالص</div><div class="kpi-num !text-lg"><%= faNum(totals.grossProfit) %></div></div>
+  <div class="kpi"><div class="kpi-lbl"><%- icon('wallet-cards', 'ico-sm') %>هزینه‌ها</div><div class="kpi-num !text-lg" style="color:var(--red)"><%= faNum(totals.expenses) %></div></div>
+  <div class="kpi sm:col-span-2 xl:col-span-1"><div class="kpi-lbl"><%- icon(totals.netProfit < 0 ? 'trending-down' : 'trending-up', 'ico-sm') %>سود خالص سال <%= faDigits(String(jy)) %></div><div class="kpi-num !text-lg" style="color:<%= totals.netProfit < 0 ? 'var(--red)' : 'var(--green)' %>"><%= faNum(totals.netProfit) %></div></div>
 </section>
 
 <section class="card mb-3" aria-labelledby="pl-chart-title">

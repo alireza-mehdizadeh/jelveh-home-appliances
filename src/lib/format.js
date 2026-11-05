@@ -5,6 +5,7 @@ const { toFaDigits } = require('./normalize');
 
 const tz = config.timeZone;
 const numberFmt = new Intl.NumberFormat('fa-IR');
+const pctFmt = new Intl.NumberFormat('fa-IR', { maximumFractionDigits: 1 });
 const dateTimeFmt = new Intl.DateTimeFormat('fa-IR', { dateStyle: 'long', timeStyle: 'short', timeZone: tz });
 const dateFmt = new Intl.DateTimeFormat('fa-IR', { dateStyle: 'long', timeZone: tz });
 const timeFmt = new Intl.DateTimeFormat('fa-IR', { hour: '2-digit', minute: '2-digit', timeZone: tz });
@@ -48,4 +49,13 @@ function startOfDay(daysAgo = 0) {
   return new Date(now.getFullYear(), now.getMonth(), now.getDate() - daysAgo);
 }
 
-module.exports = { faNum, faMoney, faDate, faDateOnly, faTime, faShortDay, faToday, faYear, faDigits: toFaDigits, dateKey, startOfDay };
+/** درصد با ارقام فارسی؛ signed: علامت + برای مقادیر مثبت */
+function faPct(n, { signed = false } = {}) {
+  const v = Number(n) || 0;
+  return (signed && v > 0 ? '+' : '') + pctFmt.format(v) + '٪';
+}
+
+/** شناسه عددی (مثل شماره فاکتور) با ارقام فارسی و بدون جداکننده هزارگان */
+const faId = n => toFaDigits(String(n));
+
+module.exports = { faNum, faPct, faId, faMoney, faDate, faDateOnly, faTime, faShortDay, faToday, faYear, faDigits: toFaDigits, dateKey, startOfDay };

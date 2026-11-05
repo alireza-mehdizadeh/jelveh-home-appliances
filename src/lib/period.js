@@ -66,4 +66,33 @@ function yearOptions(oldestDate) {
   return years;
 }
 
-module.exports = { resolvePeriod, buckets, bucketKey, yearOptions };
+/**
+ * بازه قبلی برای مقایسه («نسبت به ماه/سال/۳۰ روز قبل»).
+ * اگر بازه فعلی هنوز تمام نشده (مثل ماه جاری)، بازه قبلی هم به همان تعداد روز محدود می‌شود تا مقایسه منصفانه باشد.
+ * @returns {{start:Date, end:Date, label:string}|null}
+ */
+function previousRange(period) {
+  let prev;
+  if (period.kind === 'recent') {
+    prev = { start: startOfDay(59), end: startOfDay(29), label: '۳۰ روز قبل' };
+  } else if (period.kind === 'month') {
+    const jy = period.jm === 1 ? period.jy - 1 : period.jy;
+    const jm = period.jm === 1 ? 12 : period.jm - 1;
+    prev = { ...jalali.monthRange(jy, jm), label: 'ماه قبل' };
+  } else {
+    prev = { ...jalali.yearRange(period.jy - 1), label: 'سال قبل' };
+  }
+  const elapsed = Math.min(period.end.getTime(), startOfDay(-1).getTime()) - period.start.getTime();
+  if (elapsed <= 0) return null; // بازه آینده
+  return { start: prev.start, end: new Date(Math.min(prev.end.getTime(), prev.start.getTime() + elapsed)), label: prev.label };
+}
+
+/** درصد تغییر نسبت به مقدار قبلی؛ null یعنی مبنایی برای مقایسه نیست */
+function change(current, previous) {
+  if (previous === null || previous === undefined) return null;
+  if (previous === 0) return current === 0 ? { dir: 'flat', pct: 0 } : null;
+  const pct = ((current - previous) / Math.abs(previous)) * 100;
+  return { dir: pct >= 0.05 ? 'up' : pct <= -0.05 ? 'down' : 'flat', pct };
+}
+
+module.exports = { resolvePeriod, buckets, bucketKey, yearOptions, previousRange, change };
