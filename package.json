@@ -1,22 +1,40 @@
 {
   "name": "jelveh-home-appliances",
   "version": "1.0.0",
+  "private": true,
   "description": "سیستم مدیریت فروشگاه لوازم خانگی جلوه",
   "main": "server.js",
+  "engines": {
+    "node": ">=20.12"
+  },
   "scripts": {
     "start": "node server.js",
-    "dev": "node --watch server.js",
-    "seed": "node seed.js",
-    "postinstall": "node -e \"require('fs').mkdirSync('public/js',{recursive:true});require('fs').copyFileSync('node_modules/lucide/dist/umd/lucide.min.js','public/js/lucide.min.js');require('fs').copyFileSync('node_modules/chart.js/dist/chart.umd.min.js','public/js/chart.umd.min.js')\""
+    "dev": "node scripts/dev.js",
+    "build": "npm run build:css",
+    "build:css": "tailwindcss -i ./assets/tailwind.css -o ./public/css/app.css --minify",
+    "seed": "node scripts/seed.js",
+    "seed:fresh": "node scripts/seed.js --fresh",
+    "hash-password": "node scripts/hash-password.js",
+    "lint": "eslint .",
+    "test": "node --test --test-concurrency=1 \"test/**/*.test.js\"",
+    "postinstall": "node scripts/vendor.js"
   },
   "dependencies": {
+    "@fontsource-variable/vazirmatn": "^5.3.0",
     "chart.js": "^4.5.1",
     "dotenv": "^16.4.5",
     "ejs": "^3.1.10",
-    "express": "^4.19.2",
+    "express": "^5.3.0",
     "express-session": "^1.18.0",
+    "helmet": "^8.3.0",
     "lucide": "^1.52.0",
     "method-override": "^3.0.0",
     "mysql2": "^3.24.5"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.5",
+    "eslint": "^9.39.5",
+    "globals": "^17.14.0",
+    "tailwindcss": "^3.4.19"
   }
 }

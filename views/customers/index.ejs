@@ -1,34 +1,64 @@
 <%- include('../partials/header') %>
 <div class="page-hero">
-  <div><h2><i data-lucide="users" class="ico-lg"></i>مشتریان</h2><p>مشخصات مشتریان و سوابق خرید هر مشتری</p></div>
-  <a href="/customers/new" class="btn-primary"><i data-lucide="plus" class="ico-sm"></i>افزودن مشتری</a>
+  <div><h1><%- icon('users', 'ico-lg') %>مشتریان</h1><p>مشخصات مشتریان و سوابق خرید هر مشتری</p></div>
+  <a href="/customers/new" class="btn-primary"><%- icon('plus', 'ico-sm') %>افزودن مشتری</a>
 </div>
 <div class="card">
-  <form action="/customers" method="GET" class="flex gap-2 mb-3">
-    <div class="search-wrap"><i data-lucide="search" class="ico"></i><input name="q" value="<%= q %>" class="input" placeholder="جست‌وجو: نام، موبایل یا کد ملی..." /></div>
-    <button class="btn-secondary">جست‌وجو</button>
+  <form action="/customers" method="GET" class="toolbar mb-3" role="search">
+    <div class="search-wrap">
+      <%- icon('search') %>
+      <label for="q" class="sr-only">جست‌وجوی مشتری</label>
+      <input id="q" name="q" type="search" value="<%= q %>" class="input" placeholder="جست‌وجو: نام، موبایل یا کد ملی..." />
+    </div>
+    <button type="submit" class="btn-secondary">جست‌وجو</button>
+    <% if (q) { %><a href="/customers" class="btn-ghost"><%- icon('x', 'ico-sm') %>پاک کردن</a><% } %>
   </form>
   <div class="table-wrap">
     <table class="table">
-      <thead><tr><th>مشتری</th><th>شماره تماس</th><th>کد ملی</th><th>آدرس</th><th>فاکتورها</th><th>عملیات</th></tr></thead>
+      <thead><tr><th scope="col">مشتری</th><th scope="col">شماره تماس</th><th scope="col">کد ملی</th><th scope="col">آدرس</th><th scope="col">فاکتورها</th><th scope="col"><span class="sr-only">عملیات</span></th></tr></thead>
       <tbody>
-        <% if (customers.length === 0) { %><tr><td colspan="6"><div class="empty-state"><div class="empty-ico"><i data-lucide="user-search" class="ico-lg"></i></div><h3>مشتری ثبت نشده است</h3><p>مشتری جدید اضافه کنید یا هنگام صدور فاکتور، مستقیم در همان صفحه بسازید.</p></div></td></tr><% } %>
+        <% if (customers.length === 0) { %>
+          <tr><td colspan="6">
+            <div class="empty-state">
+              <div class="empty-ico"><%- icon('user-search', 'ico-lg') %></div>
+              <% if (q) { %>
+                <h2>مشتری‌ای با این مشخصات یافت نشد</h2><p>نام، شماره یا کد ملی دیگری را امتحان کنید.</p>
+              <% } else { %>
+                <h2>مشتری ثبت نشده است</h2><p>مشتری جدید اضافه کنید یا هنگام صدور فاکتور، مستقیم در همان صفحه بسازید.</p>
+                <a href="/customers/new" class="btn-primary mt-4"><%- icon('plus', 'ico-sm') %>افزودن مشتری</a>
+              <% } %>
+            </div>
+          </td></tr>
+        <% } %>
         <% customers.forEach(c => { %>
           <tr>
-            <td><span class="min-w-0"><b class="trunc block" style="max-width:180px"><%= c.name %></b><% if (c.notes) { %><small class="faint trunc block" style="max-width:180px"><%= c.notes %></small><% } %></span></td>
-            <td dir="ltr" class="mono text-sm whitespace-nowrap"><%= c.phone %></td>
-            <td class="mono"><%= c.nationalId || '—' %></td>
-            <td class="muted trunc" style="max-width:160px" title="<%= c.address %>"><%= c.address || '—' %></td>
-            <td><span class="badge badge-blue"><%= faNum(counts[c.id] || 0) %></span></td>
+            <td>
+              <b class="trunc block" style="max-width:200px" title="<%= c.name %>"><%= c.name %></b>
+              <% if (c.notes) { %><small class="faint trunc block" style="max-width:200px" title="<%= c.notes %>"><%= c.notes %></small><% } %>
+            </td>
+            <td dir="ltr" class="mono text-sm whitespace-nowrap text-right"><%= c.phone %></td>
+            <td class="mono" dir="ltr"><span class="block text-right"><%= c.nationalId || '—' %></span></td>
+            <td class="muted"><span class="trunc block" style="max-width:180px" title="<%= c.address %>"><%= c.address || '—' %></span></td>
+            <td>
+              <% if (c.invoiceCount > 0) { %>
+                <a href="/invoices?q=<%= encodeURIComponent(c.phone) %>" class="badge badge-blue" title="مشاهده فاکتورهای این مشتری"><%= faNum(c.invoiceCount) %> فاکتور</a>
+              <% } else { %><span class="faint text-xs">—</span><% } %>
+            </td>
             <td class="whitespace-nowrap">
-              <a href="/invoices/new?customerId=<%= c.id %>" class="btn-xs-primary"><i data-lucide="receipt-text" class="ico-sm"></i>صدور فاکتور</a>
-              <a href="/customers/<%= c.id %>/edit" class="btn-xs"><i data-lucide="pencil" class="ico-sm"></i>ویرایش</a>
-              <form action="/customers/<%= c.id %>?_method=DELETE" method="POST" class="inline" onsubmit="return confirm('حذف شود؟')"><button class="btn-xs-danger"><i data-lucide="trash" class="ico-sm"></i>حذف</button></form>
+              <div class="row-actions">
+                <a href="/invoices/new?customerId=<%= encodeURIComponent(c.id) %>" class="btn-xs-primary"><%- icon('receipt-text', 'ico-sm') %>صدور فاکتور</a>
+                <a href="/customers/<%= encodeURIComponent(c.id) %>/edit" class="btn-xs"><%- icon('pencil', 'ico-sm') %>ویرایش</a>
+                <form action="/customers/<%= encodeURIComponent(c.id) %>?_method=DELETE" method="POST" data-confirm="مشتری «<%= c.name %>» حذف شود؟ فاکتورهای قبلی او حفظ می‌شوند.">
+                  <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
+                  <button type="submit" class="btn-xs-danger" aria-label="حذف <%= c.name %>"><%- icon('trash-2', 'ico-sm') %>حذف</button>
+                </form>
+              </div>
             </td>
           </tr>
         <% }) %>
       </tbody>
     </table>
   </div>
+  <%- include('../partials/pagination') %>
 </div>
 <%- include('../partials/footer') %>

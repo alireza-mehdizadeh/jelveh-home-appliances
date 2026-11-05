@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<%- include('partials/head') %>
+</head>
+<body class="login-bg min-h-screen">
+<main class="min-h-screen flex items-center justify-center p-4">
+  <div class="w-full max-w-md card !p-8 text-center">
+    <div class="empty-ico mx-auto mb-4" aria-hidden="true"><%- icon(status === 404 ? 'map-pin-off' : status === 403 ? 'shield-alert' : 'server-crash', 'ico-lg') %></div>
+    <p class="text-4xl font-extrabold faint mb-2" dir="ltr"><%= faNum(status) %></p>
+    <h1 class="font-extrabold text-lg mb-2"><%= title %></h1>
+    <p class="text-sm muted leading-7"><%= message %></p>
+    <div class="flex flex-wrap justify-center gap-2 mt-6">
+      <% const signedIn = typeof user !== 'undefined' && user; %>
+      <a href="<%= signedIn ? '/' : '/login' %>" class="btn-primary"><%- icon(signedIn ? 'layout-dashboard' : 'log-in', 'ico-sm') %><%= signedIn ? 'بازگشت به داشبورد' : 'ورود به سیستم' %></a>
+    </div>
+  </div>
+</main>
+</body>
+</html>

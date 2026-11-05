@@ -1,33 +1,49 @@
 <%- include('../partials/header') %>
+<%
+  const isEdit = Boolean(product.id);
+  const hasErrors = Object.keys(errors).length > 0;
+  const val = k => (product[k] === undefined || product[k] === null ? '' : product[k]);
+  const invalid = k => errors[k] ? `aria-invalid="true" aria-describedby="${k}-error"` : '';
+%>
 <div class="page-hero">
-  <div><h2><i data-lucide="package" class="ico-lg"></i><%= product && product.id ? 'ویرایش کالا' : 'افزودن کالای جدید' %></h2><p>مشخصات کالا را کامل وارد کنید</p></div>
-  <a href="/products" class="btn-ghost !text-xs">بازگشت به کالاها</a>
+  <div><h1><%- icon(isEdit ? 'pencil' : 'package-plus', 'ico-lg') %><%= isEdit ? 'ویرایش کالا' : 'افزودن کالای جدید' %></h1><p>فیلدهای ستاره‌دار الزامی هستند</p></div>
+  <a href="/products" class="btn-ghost !text-xs"><%- icon('arrow-right', 'ico-sm') %>بازگشت به کالاها</a>
 </div>
 <div class="card max-w-2xl">
-  <div class="section-label">مشخصات کالا</div>
-  <form action="<%= formAction %>" method="POST" class="grid sm:grid-cols-2 gap-3">
+  <% if (hasErrors) { %>
+    <div class="alert alert-error mb-4" role="alert"><%- icon('circle-alert') %><span>اطلاعات وارد شده کامل نیست؛ موارد مشخص‌شده را اصلاح کنید.</span></div>
+  <% } %>
+  <h2 class="section-label">مشخصات کالا</h2>
+  <form action="<%= formAction %>" method="POST" class="grid grid-cols-1 sm:grid-cols-2 gap-x-3 gap-y-4" novalidate>
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
     <div class="sm:col-span-2">
-      <label class="label">نام کالا <span class="req">*</span></label>
-      <input name="name" class="input" value="<%= product.name || '' %>" placeholder="مثلاً یخچال فریزر ۲۲ فوت" required />
+      <label class="label" for="name">نام کالا <span class="req" aria-hidden="true">*</span></label>
+      <input id="name" name="name" class="input" value="<%= val('name') %>" maxlength="200" placeholder="مثلاً یخچال فریزر ۲۲ فوت" required <%- invalid('name') %> <%= hasErrors && errors.name ? 'autofocus' : (!isEdit && !hasErrors ? 'autofocus' : '') %> />
+      <%- include('../partials/field-error', { id: 'name', message: errors.name }) %>
     </div>
     <div>
-      <label class="label">موجودی (عدد) <span class="req">*</span></label>
-      <input name="stock" type="number" min="0" class="input mono" value="<%= product.stock ?? 0 %>" required />
+      <label class="label" for="stock">موجودی (عدد) <span class="req" aria-hidden="true">*</span></label>
+      <input id="stock" name="stock" type="text" inputmode="numeric" data-int class="input mono" dir="ltr" value="<%= val('stock') === '' ? (isEdit ? '' : '0') : val('stock') %>" required <%- invalid('stock') %> />
+      <%- include('../partials/field-error', { id: 'stock', message: errors.stock }) %>
     </div>
     <div>
-      <label class="label">محل خرید / تأمین‌کننده</label>
-      <input name="supplier" class="input" value="<%= product.supplier || '' %>" placeholder="مثلاً بازار، آقای ..." />
+      <label class="label" for="supplier">محل خرید / تأمین‌کننده</label>
+      <input id="supplier" name="supplier" class="input" value="<%= val('supplier') %>" maxlength="200" placeholder="مثلاً بازار امین‌حضور" <%- invalid('supplier') %> />
+      <%- include('../partials/field-error', { id: 'supplier', message: errors.supplier }) %>
     </div>
     <div>
-      <label class="label">قیمت خرید (تومان) — داخلی</label>
-      <input name="purchasePrice" type="text" inputmode="numeric" data-money class="input mono" dir="ltr" value="<%= product.purchasePrice ?? '' %>" placeholder="25,000,000" />
+      <label class="label" for="purchasePrice">قیمت خرید (تومان) <span class="faint font-normal">— داخلی</span></label>
+      <input id="purchasePrice" name="purchasePrice" type="text" inputmode="numeric" data-money class="input mono" dir="ltr" value="<%= val('purchasePrice') || '' %>" placeholder="۲۵٬۰۰۰٬۰۰۰" <%- invalid('purchasePrice') %> />
+      <%- include('../partials/field-error', { id: 'purchasePrice', message: errors.purchasePrice }) %>
     </div>
     <div>
-      <label class="label">قیمت فروش (تومان) <span class="req">*</span></label>
-      <input name="salePrice" type="text" inputmode="numeric" data-money class="input mono" dir="ltr" value="<%= product.salePrice ?? '' %>" placeholder="28,500,000" required />
+      <label class="label" for="salePrice">قیمت فروش (تومان) <span class="req" aria-hidden="true">*</span></label>
+      <input id="salePrice" name="salePrice" type="text" inputmode="numeric" data-money class="input mono" dir="ltr" value="<%= val('salePrice') || '' %>" placeholder="۲۸٬۵۰۰٬۰۰۰" required <%- invalid('salePrice') %> />
+      <%- include('../partials/field-error', { id: 'salePrice', message: errors.salePrice }) %>
+      <p class="hint" data-margin-hint hidden></p>
     </div>
-    <div class="sm:col-span-2 flex gap-2">
-      <button class="btn-primary flex-1"><i data-lucide="check" class="ico"></i>ذخیره کالا</button>
+    <div class="sm:col-span-2 flex gap-2 pt-1">
+      <button type="submit" class="btn-primary flex-1"><%- icon('check') %>ذخیره کالا</button>
       <a href="/products" class="btn-ghost">انصراف</a>
     </div>
   </form>

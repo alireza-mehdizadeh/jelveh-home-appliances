@@ -1,0 +1,115 @@
+'use strict';
+// تست‌های واحد منطق خالص (بدون نیاز به دیتابیس)
+process.env.ADMIN_USERNAME = process.env.ADMIN_USERNAME || 'tester';
+process.env.ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || 'test-pass-123';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const n = require('../src/lib/normalize');
+const v = require('../src/lib/validate');
+const { computeTotals } = require('../src/lib/invoice-calc');
+const { paginate, pageParam } = require('../src/lib/paginate');
+const { hashPassword, verifyPassword, safeEqual } = require('../src/lib/password');
+const { icon } = require('../src/lib/icons');
+
+test('normalize: ارقام فارسی/عربی و جداکننده‌ها', () => {
+  assert.equal(n.toEnDigits('۰۹۱۲-٣٤٥'), '0912-345');
+  assert.equal(n.toFaDigits('Tel 021'), 'Tel ۰۲۱');
+  assert.equal(n.parseAmount('۲۸٬۵۰۰٬۰۰۰'), 28500000);
+  assert.equal(n.parseAmount('1,200'), 1200);
+  assert.equal(n.parseAmount(''), null);
+  assert.ok(Number.isNaN(n.parseAmount('12a')));
+  assert.ok(Number.isNaN(n.parseAmount('-5')));
+  assert.ok(Number.isNaN(n.parseAmount('99999999999999999999')));
+});
+
+test('normalize: ورودی دست‌کاری‌شده (آرایه/شیء) به رشته خالی تبدیل می‌شود', () => {
+  assert.equal(n.str(['a']), '');
+  assert.equal(n.str({ a: 1 }), '');
+  assert.equal(n.cleanText(['x']), '');
+});
+
+test('normalize: متن و تلفن', () => {
+  assert.equal(n.cleanText('  علي   كريمي  '), 'علی کریمی');
+  assert.equal(n.cleanMultiline('a  b\r\n\n\n\nc'), 'a b\n\nc');
+  assert.equal(n.normalizePhone('۰۹۱۲ ۱۲۳-۴۵ ۶۷'), '09121234567');
+  assert.equal(n.normalizePhone('0098 912 123 4567'), '+989121234567');
+  assert.deepEqual(n.searchVariants('یخچال 22'), ['یخچال 22', 'یخچال ۲۲']);
+  assert.equal(n.likeEscape('50%_off\\'), '50\\%\\_off\\\\');
+});
+
+test('validate: کد ملی', () => {
+  assert.equal(v.isValidNationalCode('0499370899'), true);
+  assert.equal(v.isValidNationalCode('0499370898'), false);
+  assert.equal(v.isValidNationalCode('1111111111'), false);
+  assert.equal(v.isValidNationalCode('12345'), false);
+});
+
+test('validate: کالا', () => {
+  const ok = v.validateProduct({ name: ' یخچال ', stock: '۱۲', salePrice: '۲۸٬۵۰۰٬۰۰۰', purchasePrice: '' });
+  assert.deepEqual(ok.errors, {});
+  assert.deepEqual(ok.values, { name: 'یخچال', supplier: '', stock: 12, purchasePrice: 0, salePrice: 28500000 });
+
+  const bad = v.validateProduct({ name: '', stock: '-1', salePrice: '0', purchasePrice: 'abc' });
+  assert.deepEqual(Object.keys(bad.errors).sort(), ['name', 'purchasePrice', 'salePrice', 'stock']);
+});
+
+test('validate: مشتری', () => {
+  const ok = v.validateCustomer({ name: 'رضا', phone: '۰۹۱۲۱۲۳۴۵۶۷', nationalId: '0499370899' });
+  assert.deepEqual(ok.errors, {});
+  assert.equal(ok.values.phone, '09121234567');
+
+  const bad = v.validateCustomer({ name: '', phone: '12', nationalId: '0499370898' });
+  assert.deepEqual(Object.keys(bad.errors).sort(), ['name', 'nationalId', 'phone']);
+  assert.deepEqual(v.validateCustomer({ name: 'شرکت', phone: '02112345678', nationalId: '10100000000' }).errors, {}, 'شناسه ملی ۱۱ رقمی حقوقی مجاز است');
+});
+
+test('validate: اقلام فاکتور — ادغام تکراری‌ها و رد ورودی نامعتبر', () => {
+  const merged = v.parseInvoiceItems(JSON.stringify([{ productId: 'p1', qty: 3, fee: '1000' }, { productId: 'p1', qty: '۲' }, { productId: 'p2', qty: 1 }]));
+  assert.equal(merged.error, null);
+  assert.deepEqual(merged.lines, [{ productId: 'p1', qty: 5, fee: 1000 }, { productId: 'p2', qty: 1, fee: 0 }]);
+  assert.ok(v.parseInvoiceItems('[{"productId":"p1","qty":0}]').error);
+  assert.ok(v.parseInvoiceItems('{"not":"array"}').error);
+  assert.deepEqual(v.parseInvoiceItems('not json').lines, []);
+});
+
+test('invoice-calc: جمع، کارمزد و سقف تخفیف', () => {
+  const lines = [{ qty: 2, unitPrice: 1000, fee: 100 }, { qty: 1, unitPrice: 500 }];
+  const t = computeTotals(lines, 300);
+  assert.equal(t.subtotal, 2500);
+  assert.equal(t.feeTotal, 200);
+  assert.equal(t.discount, 300);
+  assert.equal(t.total, 2400);
+  assert.deepEqual(t.lines.map(l => l.lineTotal), [2200, 500]);
+  assert.equal(computeTotals(lines, 999999).total, 0, 'تخفیف بیش از جمع، سقف می‌خورد');
+  assert.equal(computeTotals(lines, -50).discount, 0);
+  assert.equal(computeTotals([{ qty: 1e6, unitPrice: 1e12 }]).safe, false);
+});
+
+test('paginate', () => {
+  const p = paginate({ page: 5, pageSize: 10, total: 95, path: '/x', query: { q: 'a b' } });
+  assert.equal(p.pages, 10);
+  assert.equal(p.from, 41);
+  assert.equal(p.to, 50);
+  assert.equal(p.prev, '/x?q=a+b&page=4');
+  assert.deepEqual(p.items.map(i => (i.gap ? '…' : i.n)), [1, '…', 4, 5, 6, '…', 10]);
+  assert.equal(paginate({ page: 99, pageSize: 10, total: 5, path: '/x' }).page, 1);
+  assert.equal(pageParam('۳'), 3);
+  assert.equal(pageParam('-1'), 1);
+  assert.equal(pageParam(['2']), 1);
+});
+
+test('password: هش و مقایسه امن', async () => {
+  const h = await hashPassword('correct horse');
+  assert.match(h, /^scrypt:16384:8:1:/);
+  assert.equal(await verifyPassword('correct horse', h), true);
+  assert.equal(await verifyPassword('wrong', h), false);
+  assert.equal(await verifyPassword('x', 'garbage'), false);
+  assert.equal(safeEqual('abc', 'abc'), true);
+  assert.equal(safeEqual('abc', 'abcd'), false);
+});
+
+test('icons: SVG سمت سرور و خطا برای نام ناشناخته', () => {
+  assert.match(icon('search', 'ico-sm'), /^<svg [^>]*class="ico-sm"[^>]*aria-hidden="true"/);
+  assert.throws(() => icon('no-such-icon'));
+});
