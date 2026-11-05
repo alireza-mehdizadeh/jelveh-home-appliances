@@ -17,13 +17,13 @@
   var Chart = window.Chart;
   var css = getComputedStyle(document.documentElement);
   var color = function (name, fallback) { return (css.getPropertyValue(name) || '').trim() || fallback; };
-  var muted = color('--muted', '#9fb5a9');
-  var accent = color('--accent', '#1ee68a');
-  var rgb = color('--accent-rgb', '30, 230, 138');
-  var red = color('--red', '#ff5c64');
-  var panel = color('--panel', '#08120d');
+  var muted = color('--muted', '#a1a1aa');
+  var accent = color('--accent', '#22c55e');
+  var rgb = color('--accent-rgb', '34, 197, 94');
+  var red = color('--red', '#f87171');
+  var panel = color('--panel', '#111113');
+  var w = function (alpha) { return 'rgba(255,255,255,' + alpha + ')'; }; // خنثی (سفید شفاف)
   var a = function (alpha) { return 'rgba(' + rgb + ',' + alpha + ')'; };
-  var redA = function (alpha) { return 'rgba(255,92,100,' + alpha + ')'; };
   // ناحیه زیر منحنی با گرادیان عمودی (مثل طرح مرجع)
   var areaFill = function (fn, top) {
     return function (c) {
@@ -38,16 +38,16 @@
 
   Chart.defaults.font.family = getComputedStyle(document.body).fontFamily;
   Chart.defaults.color = muted;
-  Chart.defaults.borderColor = a(0.08);
+  Chart.defaults.borderColor = w(0.06);
   Chart.defaults.animation = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? false : Chart.defaults.animation;
 
-  var grid = { color: a(0.07) };
+  var grid = { color: w(0.05) };
   var truncate = function (n) { return function (v) { var l = this.getLabelForValue(v); return l.length > n ? l.slice(0, n) + '…' : l; }; };
   var tooltip = function (unit) {
     return {
       rtl: true, textDirection: 'rtl',
-      backgroundColor: '#0c1913', borderColor: a(0.35), borderWidth: 1,
-      titleColor: '#fff', bodyColor: '#e6f2eb', padding: 10, cornerRadius: 10,
+      backgroundColor: '#18181b', borderColor: w(0.12), borderWidth: 1,
+      titleColor: '#fff', bodyColor: '#e4e4e7', padding: 10, cornerRadius: 10,
       callbacks: {
         // c.raw مقدار واقعی داده است (در نمودار افقی c.parsed.y اندیس است، نه مقدار)
         label: function (c) { return ' ' + (c.dataset.label || c.label || '') + ': ' + fa(c.raw) + (unit ? ' ' + unit : ''); }
@@ -69,13 +69,13 @@
         borderColor: accent, borderWidth: 2.5, pointRadius: 0, pointHoverRadius: 5,
         pointHoverBackgroundColor: '#fff', pointHoverBorderColor: accent, pointHoverBorderWidth: 3,
         cubicInterpolationMode: 'monotone', // منحنی نرم بدون ساختن قله/دره ساختگی
-        fill: true, backgroundColor: areaFill(a, 0.32), order: 1
+        fill: true, backgroundColor: areaFill(a, 0.22), order: 1
       }, {
         label: 'هزینه‌ها', data: daily.map(function (d) { return d.expenses || 0; }),
-        borderColor: red, borderWidth: 2, pointRadius: 0, pointHoverRadius: 4,
+        borderColor: red, borderWidth: 1.5, borderDash: [4, 4], pointRadius: 0, pointHoverRadius: 4,
         pointHoverBackgroundColor: '#fff', pointHoverBorderColor: red, pointHoverBorderWidth: 3,
         cubicInterpolationMode: 'monotone',
-        fill: true, backgroundColor: areaFill(redA, 0.18), order: 2
+        fill: false, order: 2
       }]
     },
     options: {
@@ -93,7 +93,7 @@
     type: 'bar',
     data: {
       labels: daily.map(function (d) { return d.label; }),
-      datasets: [{ label: 'تعداد فاکتور', data: daily.map(function (d) { return d.count; }), backgroundColor: a(0.45), hoverBackgroundColor: accent, borderRadius: 4 }]
+      datasets: [{ label: 'تعداد فاکتور', data: daily.map(function (d) { return d.count; }), backgroundColor: w(0.2), hoverBackgroundColor: w(0.45), borderRadius: 4 }]
     },
     options: {
       responsive: true, maintainAspectRatio: false,
@@ -113,7 +113,7 @@
       type: 'bar',
       data: {
         labels: top.map(function (t) { return t.name; }),
-        datasets: [{ label: 'تعداد فروش', data: top.map(function (t) { return t.qty; }), backgroundColor: a(0.45), hoverBackgroundColor: accent, borderRadius: 6 }]
+        datasets: [{ label: 'تعداد فروش', data: top.map(function (t) { return t.qty; }), backgroundColor: w(0.2), hoverBackgroundColor: w(0.45), borderRadius: 6 }]
       },
       options: {
         indexAxis: 'y', responsive: true, maintainAspectRatio: false,
@@ -129,7 +129,7 @@
       type: 'doughnut',
       data: {
         labels: top.map(function (t) { return t.name; }),
-        datasets: [{ data: top.map(function (t) { return t.revenue; }), backgroundColor: [accent, '#12b56c', '#8ff7c6', '#0b7a48', '#5eead4', '#365c48'], borderColor: panel, borderWidth: 3, hoverOffset: 6 }]
+        datasets: [{ data: top.map(function (t) { return t.revenue; }), backgroundColor: [accent, '#e4e4e7', '#a1a1aa', '#71717a', '#52525b', '#3f3f46'], borderColor: panel, borderWidth: 3, hoverOffset: 6 }]
       },
       options: {
         responsive: true, maintainAspectRatio: false, cutout: '62%',
@@ -154,7 +154,7 @@
         labels: stock.map(function (s) { return s.name; }),
         datasets: [{
           label: 'موجودی', data: stock.map(function (s) { return s.stock; }),
-          backgroundColor: stock.map(function (s) { return s.stock <= data.lowStockThreshold ? red : a(0.45); }),
+          backgroundColor: stock.map(function (s) { return s.stock <= data.lowStockThreshold ? red : w(0.2); }),
           borderRadius: 6
         }]
       },

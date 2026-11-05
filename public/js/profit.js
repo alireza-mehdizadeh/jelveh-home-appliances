@@ -12,19 +12,17 @@
   var Chart = window.Chart;
   Chart.defaults.font.family = getComputedStyle(document.body).fontFamily;
   var css = getComputedStyle(document.documentElement);
-  var rgb = (css.getPropertyValue('--accent-rgb') || '').trim() || '30, 230, 138';
-  var accent = (css.getPropertyValue('--accent') || '').trim() || '#1ee68a';
-  var a = function (alpha) { return 'rgba(' + rgb + ',' + alpha + ')'; };
-  Chart.defaults.color = (css.getPropertyValue('--muted') || '').trim() || '#9fb5a9';
+  var accent = (css.getPropertyValue('--accent') || '').trim() || '#22c55e';
+  Chart.defaults.color = (css.getPropertyValue('--muted') || '').trim() || '#a1a1aa';
   if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) Chart.defaults.animation = false;
 
   new Chart(box, {
     data: {
       labels: d.labels,
       datasets: [
-        { type: 'bar', label: 'فروش', data: d.sales, backgroundColor: a(0.4), hoverBackgroundColor: a(0.6), borderRadius: 4, order: 3 },
-        { type: 'bar', label: 'هزینه‌ها', data: d.expenses, backgroundColor: 'rgba(255,92,100,.6)', borderRadius: 4, order: 2 },
-        { type: 'line', label: 'سود خالص', data: d.netProfit, borderColor: '#fff', backgroundColor: '#fff', borderWidth: 2, pointRadius: 3, pointBackgroundColor: accent, pointBorderColor: '#fff', cubicInterpolationMode: 'monotone', order: 1 }
+        { type: 'bar', label: 'فروش', data: d.sales, backgroundColor: 'rgba(255,255,255,.2)', hoverBackgroundColor: 'rgba(255,255,255,.35)', borderRadius: 4, order: 3 },
+        { type: 'bar', label: 'هزینه‌ها', data: d.expenses, backgroundColor: 'rgba(248,113,113,.55)', borderRadius: 4, order: 2 },
+        { type: 'line', label: 'سود خالص', data: d.netProfit, borderColor: accent, backgroundColor: accent, borderWidth: 2, pointRadius: 3, cubicInterpolationMode: 'monotone', order: 1 }
       ]
     },
     options: {
@@ -33,13 +31,13 @@
       plugins: {
         legend: { position: 'bottom', rtl: true, textDirection: 'rtl', labels: { boxWidth: 10, font: { size: 11 } } },
         tooltip: {
-          rtl: true, textDirection: 'rtl', backgroundColor: '#0c1913', borderColor: a(0.35), borderWidth: 1, padding: 10,
+          rtl: true, textDirection: 'rtl', backgroundColor: '#18181b', borderColor: 'rgba(255,255,255,.12)', borderWidth: 1, padding: 10,
           callbacks: { label: function (c) { return ' ' + c.dataset.label + ': ' + fa(c.raw) + ' تومان'; } }
         }
       },
       scales: {
         x: { grid: { display: false }, ticks: { font: { size: 10 } } },
-        y: { grid: { color: a(0.07) }, ticks: { maxTicksLimit: 6, font: { size: 10 }, callback: fa } }
+        y: { grid: { color: 'rgba(255,255,255,.05)' }, ticks: { maxTicksLimit: 6, font: { size: 10 }, callback: fa } }
       }
     }
   });

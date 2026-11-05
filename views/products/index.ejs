@@ -44,11 +44,11 @@
             <td>
               <% if (p.stock <= 0) { %><span class="badge badge-red"><span class="dot"></span>ناموجود</span>
               <% } else if (p.stock <= lowStockThreshold) { %><span class="badge badge-amber"><span class="dot"></span><%= faNum(p.stock) %> عدد</span>
-              <% } else { %><span class="badge badge-green"><span class="dot"></span><%= faNum(p.stock) %> عدد</span><% } %>
+              <% } else { %><span class="badge"><span class="dot"></span><%= faNum(p.stock) %> عدد</span><% } %>
             </td>
             <td class="muted"><span class="trunc block" style="max-width:200px" title="<%= p.supplier %>"><%= p.supplier || '—' %></span></td>
             <td class="muted text-xs whitespace-nowrap mono"><%= p.purchasePrice ? faMoney(p.purchasePrice) : '—' %></td>
-            <td class="font-bold whitespace-nowrap" style="color:var(--green)"><%= faMoney(p.salePrice) %></td>
+            <td class="font-bold whitespace-nowrap"><%= faMoney(p.salePrice) %></td>
             <td class="whitespace-nowrap">
               <div class="row-actions">
                 <a href="/products/<%= encodeURIComponent(p.id) %>/edit" class="btn-xs"><%- icon('pencil', 'ico-sm') %>ویرایش</a>

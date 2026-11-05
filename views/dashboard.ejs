@@ -50,7 +50,7 @@
   <div class="grid grid-cols-1 gap-3 content-start">
     <section class="card" aria-labelledby="collect-title">
       <div class="flex items-center justify-between gap-2">
-        <h2 class="card-title" id="collect-title" style="color:var(--accent)">نرخ وصول اقساط</h2>
+        <h2 class="card-title" id="collect-title"><%- icon('circle-gauge') %>نرخ وصول اقساط</h2>
         <a href="/installments" class="btn-xs"><%- icon('hand-coins', 'ico-sm') %>اقساط</a>
       </div>
       <% if (receivables.collectionRate === null) { %>
@@ -102,7 +102,7 @@
               </span>
               <span class="list-meta">
                 <span class="list-amount block"><%= faMoney(inv.total) %></span>
-                <span class="list-tag block<%= credit && !settled ? ' is-credit' : '' %>"><%= !credit ? 'نقدی' : settled ? 'تسویه شده' : 'اقساطی' %></span>
+                <span class="list-tag block<%= !credit ? '' : settled ? ' is-settled' : ' is-credit' %>"><%= !credit ? 'نقدی' : settled ? 'تسویه شده' : 'اقساطی' %></span>
               </span>
             </a>
           </li>

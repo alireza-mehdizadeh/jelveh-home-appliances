@@ -46,7 +46,7 @@
             </td>
             <td class="whitespace-nowrap">
               <div class="row-actions">
-                <a href="/invoices/new?customerId=<%= encodeURIComponent(c.id) %>" class="btn-xs-primary"><%- icon('receipt-text', 'ico-sm') %>صدور فاکتور</a>
+                <a href="/invoices/new?customerId=<%= encodeURIComponent(c.id) %>" class="btn-xs"><%- icon('receipt-text', 'ico-sm') %>صدور فاکتور</a>
                 <a href="/customers/<%= encodeURIComponent(c.id) %>/edit" class="btn-xs"><%- icon('pencil', 'ico-sm') %>ویرایش</a>
                 <form action="/customers/<%= encodeURIComponent(c.id) %>?_method=DELETE" method="POST" data-confirm="مشتری «<%= c.name %>» حذف شود؟ فاکتورهای قبلی او حفظ می‌شوند.">
                   <input type="hidden" name="_csrf" value="<%= csrfToken %>" />

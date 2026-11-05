@@ -76,7 +76,7 @@
               <td class="whitespace-nowrap text-xs muted"><%= r.lastPaidAt ? faDateOnly(r.lastPaidAt) : '—' %></td>
               <td class="whitespace-nowrap text-xs muted"><%= r.lastRemindedAt ? faDate(r.lastRemindedAt) : '—' %></td>
               <td class="whitespace-nowrap">
-                <a href="/invoices/<%= encodeURIComponent(r.id) %>#payments" class="btn-xs-primary"><%- icon('circle-dollar-sign', 'ico-sm') %>ثبت پرداخت</a>
+                <a href="/invoices/<%= encodeURIComponent(r.id) %>#payments" class="btn-xs"><%- icon('circle-dollar-sign', 'ico-sm') %>ثبت پرداخت</a>
               </td>
             </tr>
           <% }) %>
