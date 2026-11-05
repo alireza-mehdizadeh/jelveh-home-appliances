@@ -2,6 +2,7 @@
 // پیکربندی متمرکز برنامه — همه متغیرهای محیطی فقط در همین فایل خوانده و اعتبارسنجی می‌شوند.
 const path = require('path');
 const crypto = require('crypto');
+const { toMobile, toEnDigits } = require('./lib/normalize');
 
 require('dotenv').config({
   path: process.env.ENV_FILE ? path.resolve(process.env.ENV_FILE) : path.join(__dirname, '..', '.env'),
@@ -46,24 +47,48 @@ if (!sessionSecret || sessionSecret.startsWith('change-me')) {
   (isProd ? errors : warnings).push('SESSION_SECRET باید حداقل ۳۲ کاراکتر باشد.');
 }
 
-const admin = {
-  username: process.env.ADMIN_USERNAME || '',
-  password: process.env.ADMIN_PASSWORD || '',
-  passwordHash: process.env.ADMIN_PASSWORD_HASH || ''
-};
-if (!admin.username || (!admin.password && !admin.passwordHash)) {
-  errors.push('ADMIN_USERNAME و ADMIN_PASSWORD (یا ADMIN_PASSWORD_HASH) باید در فایل .env تنظیم شوند.');
-} else if (!admin.passwordHash && admin.password === 'change-me') {
-  (isProd ? errors : warnings).push('رمز پیش‌فرض change-me را عوض کنید.');
+// ===== ورود با رمز یک‌بارمصرف (OTP) =====
+// ADMIN_PHONES: موبایل‌های مجاز برای ورود (با کاما جدا)
+// LOGIN_STATIC_OTP: «موبایل:کد» برای ورود با کد ثابت بدون ارسال پیامک (این شماره‌ها خودبه‌خود مجازند)
+const listOf = value => String(value || '').split(/[,\s]+/).filter(Boolean);
+const adminPhones = new Set();
+for (const raw of listOf(process.env.ADMIN_PHONES)) {
+  const mobile = toMobile(raw);
+  if (mobile) adminPhones.add(mobile);
+  else errors.push(`شماره «${raw}» در ADMIN_PHONES موبایل معتبر ایران نیست.`);
 }
+const staticOtps = {};
+for (const pair of listOf(process.env.LOGIN_STATIC_OTP)) {
+  const [phone, code = ''] = pair.split(':');
+  const mobile = toMobile(phone);
+  const digits = toEnDigits(code);
+  if (mobile && /^\d{6}$/.test(digits)) {
+    staticOtps[mobile] = digits;
+    adminPhones.add(mobile);
+  } else {
+    errors.push(`یکی از مقادیر LOGIN_STATIC_OTP (شماره «${phone}») باید به شکل 09121234567:123456 (کد ۶ رقمی) باشد.`);
+  }
+}
+if (!adminPhones.size) errors.push('حداقل یک شماره موبایل مدیر در ADMIN_PHONES (یا LOGIN_STATIC_OTP) تنظیم کنید.');
+if (isProd && Object.keys(staticOtps).length) {
+  warnings.push('LOGIN_STATIC_OTP فعال است: شماره‌های آن همیشه با کد ثابت و بدون پیامک وارد می‌شوند. کد را محرمانه نگه دارید.');
+}
+if (process.env.ADMIN_USERNAME || process.env.ADMIN_PASSWORD || process.env.ADMIN_PASSWORD_HASH) {
+  warnings.push('ورود با رمز عبور حذف شده است؛ ADMIN_USERNAME / ADMIN_PASSWORD(_HASH) دیگر استفاده نمی‌شوند و می‌توانید آن‌ها را از .env پاک کنید.');
+}
+const smsLive = process.env.SMS_DRIVER === 'smsir' || (!process.env.SMS_DRIVER && process.env.SMSIR_API_KEY);
+if (smsLive && !process.env.SMSIR_OTP_TEMPLATE_ID && !process.env.SMSIR_LINE_NUMBER) {
+  warnings.push('برای ارسال کد ورود، SMSIR_OTP_TEMPLATE_ID (قالب با پارامتر #CODE#) یا SMSIR_LINE_NUMBER را تنظیم کنید.');
+}
+if (isProd && !smsLive && [...adminPhones].some(m => !staticOtps[m])) {
+  warnings.push('پیامک در حالت آزمایشی (log) است؛ کد ورود مدیران فقط در لاگ سرور چاپ می‌شود.');
+}
+
 if (process.env.SMS_DRIVER === 'smsir' && !process.env.SMSIR_API_KEY) {
   errors.push('SMS_DRIVER=smsir است ولی SMSIR_API_KEY تنظیم نشده است.');
 }
 if (process.env.SMSIR_API_KEY && !process.env.SMSIR_LINE_NUMBER && !(process.env.SMSIR_REMINDER_TEMPLATE_ID && process.env.SMSIR_RECEIPT_TEMPLATE_ID)) {
   warnings.push('برای ارسال پیامک SMS.ir یا SMSIR_LINE_NUMBER (متن آزاد) یا شناسه هر دو قالب (SMSIR_*_TEMPLATE_ID) را تنظیم کنید.');
-}
-if (isProd && admin.password && !admin.passwordHash) {
-  warnings.push('برای امنیت بیشتر به‌جای ADMIN_PASSWORD از ADMIN_PASSWORD_HASH استفاده کنید (npm run hash-password).');
 }
 
 const config = Object.freeze({
@@ -80,7 +105,15 @@ const config = Object.freeze({
     maxAgeMs: int(process.env.SESSION_MAX_AGE_HOURS, 12) * 60 * 60 * 1000,
     secure: parseSecure(process.env.COOKIE_SECURE)
   }),
-  admin: Object.freeze(admin),
+  auth: Object.freeze({
+    adminPhones: Object.freeze([...adminPhones]),
+    staticOtps: Object.freeze(staticOtps),
+    otpTtlSec: 180,       // اعتبار هر کد
+    otpResendSec: 60,     // فاصله مجاز ارسال دوباره
+    otpMaxAttempts: 5,    // تلاش ناموفق مجاز برای هر کد
+    otpSmsPerHour: 5,     // سقف پیامک کد برای هر شماره در ساعت
+    otpFailsPerHour: 10   // سقف تلاش ناموفق برای هر شماره در ساعت (حتی با کد ثابت)
+  }),
   store: Object.freeze({
     name: process.env.STORE_NAME || 'فروشگاه لوازم خانگی جلوه',
     phone: process.env.STORE_PHONE || '',
@@ -104,6 +137,7 @@ const config = Object.freeze({
     lineNumber: process.env.SMSIR_LINE_NUMBER || '',
     reminderTemplateId: process.env.SMSIR_REMINDER_TEMPLATE_ID || '',
     receiptTemplateId: process.env.SMSIR_RECEIPT_TEMPLATE_ID || '',
+    otpTemplateId: process.env.SMSIR_OTP_TEMPLATE_ID || '',
     baseUrl: 'https://api.sms.ir/v1'
   }),
   pageSize: 25,

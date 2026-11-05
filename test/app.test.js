@@ -8,8 +8,12 @@ const envTest = path.join(__dirname, '..', '.env.test');
 if (!process.env.ENV_FILE && fs.existsSync(envTest)) process.env.ENV_FILE = envTest;
 process.env.NODE_ENV = 'test';
 process.env.DB_NAME = process.env.TEST_DB_NAME || 'jelveh_autotest';
-process.env.ADMIN_USERNAME = 'tester';
-process.env.ADMIN_PASSWORD = 'test-pass-123';
+// شماره مدیر با کد ثابت (همیشه وارد می‌شود) + یک شماره مدیر با کد پیامکی
+const STATIC_PHONE = '09121112233';
+const STATIC_CODE = '246810';
+const SMS_PHONE = '09120000001';
+process.env.ADMIN_PHONES = SMS_PHONE;
+process.env.LOGIN_STATIC_OTP = `${STATIC_PHONE}:${STATIC_CODE}`;
 process.env.SESSION_SECRET = 'x'.repeat(48);
 process.env.SMS_DRIVER = 'log';
 process.env.PUBLIC_URL = 'https://shop.example.ir';
@@ -49,10 +53,19 @@ class Client {
     assert.ok(m, 'توکن CSRF در صفحه یافت نشد');
     return m[1];
   }
-  async login() {
-    const _csrf = await this.csrf('/login');
-    const res = await this.req('POST', '/login', { form: { _csrf, username: 'tester', password: 'test-pass-123' } });
-    assert.equal(res.status, 302);
+  /** مرحله ۱ ورود: درخواست کد برای شماره */
+  async requestCode(phone) {
+    this.loginCsrf = await this.csrf('/login');
+    return this.req('POST', '/login', { form: { _csrf: this.loginCsrf, phone } });
+  }
+  /** مرحله ۲ ورود: ارسال کد */
+  verifyCode(code) {
+    return this.req('POST', '/login/verify', { form: { _csrf: this.loginCsrf, code } });
+  }
+  async login(phone = STATIC_PHONE, code = STATIC_CODE) {
+    assert.equal((await this.requestCode(phone)).status, 303);
+    const res = await this.verifyCode(code);
+    assert.equal(res.status, 303, 'ورود ناموفق بود');
     this.token = await this.csrf('/products/new');
     return this;
   }
@@ -72,7 +85,7 @@ test.before(async () => {
     console.warn(`⚠️  MySQL در دسترس نیست؛ تست‌های یکپارچه رد شدند (${err.message})`);
     return;
   }
-  for (const t of ['payments', 'invoice_items', 'invoices', 'products', 'customers', 'expenses', 'sms_log', 'sessions']) await db.pool.query(`DELETE FROM ${t}`);
+  for (const t of ['payments', 'invoice_items', 'invoices', 'products', 'customers', 'expenses', 'sms_log', 'login_otps', 'sessions']) await db.pool.query(`DELETE FROM ${t}`);
   await db.pool.query("UPDATE settings SET v = '1000' WHERE k = 'invoiceNo'");
   await db.pool.query("DELETE FROM settings WHERE k LIKE 's.%'");
   await require('../src/services/settings').load();
@@ -110,20 +123,148 @@ it('دسترسی بدون ورود: صفحه به login و API به 401', async 
   assert.ok(JSON.parse(api.text_).error);
 });
 
-it('ورود: CSRF الزامی، رمز اشتباه 401، بازگشت به صفحه درخواستی', async () => {
+it('ورود با کد ثابت: CSRF الزامی، شماره نامعتبر، کد اشتباه، بازگشت به صفحه درخواستی', async () => {
   const c = new Client();
-  const noToken = await c.req('POST', '/login', { form: { username: 'tester', password: 'test-pass-123' } });
+  const noToken = await c.req('POST', '/login', { form: { phone: STATIC_PHONE } });
   assert.equal(noToken.status, 403);
 
-  await c.req('GET', '/customers'); // مقصد بعد از ورود ذخیره می‌شود
-  const _csrf = await c.csrf('/login');
-  const wrong = await c.req('POST', '/login', { form: { _csrf, username: 'tester', password: 'nope' } });
-  assert.equal(wrong.status, 401);
-  assert.match(wrong.text_, /value="tester"/, 'نام کاربری پس از خطا حفظ می‌شود');
+  const form = await c.req('GET', '/login');
+  assert.match(form.text_, /name="phone"/);
+  assert.doesNotMatch(form.text_, /type="password"/);
 
-  const ok = await c.req('POST', '/login', { form: { _csrf, username: 'tester', password: 'test-pass-123' } });
-  assert.equal(ok.status, 302);
+  await c.req('GET', '/customers'); // مقصد بعد از ورود ذخیره می‌شود
+  const bad = await c.requestCode('021-1234');
+  assert.equal(bad.status, 422);
+  assert.match(bad.text_, /شماره موبایل معتبر نیست/);
+  assert.match(bad.text_, /value="021-1234"/, 'ورودی پس از خطا حفظ می‌شود');
+
+  const start = await c.requestCode('۰۹۱۲ ۱۱۱ ۲۲۳۳'); // ارقام فارسی و فاصله پذیرفته می‌شود
+  assert.equal(start.status, 303);
+  assert.equal(start.headers.get('location'), '/login');
+  const step2 = await c.req('GET', '/login');
+  assert.match(step2.text_, /name="code"/);
+  assert.match(step2.text_, /autocomplete="one-time-code"/);
+  assert.match(step2.text_, /۰۹۱۲۱۱۱۲۲۳۳/);
+
+  const short = await c.verifyCode('85');
+  assert.equal(short.status, 422);
+  const wrong = await c.verifyCode('111111');
+  assert.equal(wrong.status, 401);
+  assert.match(wrong.text_, /۴ تلاش دیگر/);
+  const direct = await c.req('GET', '/login/verify');
+  assert.equal(direct.status, 302);
+  assert.equal(direct.headers.get('location'), '/login');
+
+  const ok = await c.verifyCode('۲۴۶۸۱۰');
+  assert.equal(ok.status, 303);
   assert.equal(ok.headers.get('location'), '/customers');
+  const page = await c.req('GET', '/customers');
+  assert.equal(page.status, 200);
+  assert.match(page.text_, /۰۹۱۲۱۱۱۲۲۳۳/, 'شماره مدیر در منو نمایش داده می‌شود');
+
+  // کد ثابت همیشه (و پشت‌سرهم، از چند دستگاه) کار می‌کند و پیامکی ارسال نمی‌کند
+  await new Client().login();
+  await new Client().login();
+  const [[{ n }]] = await db.pool.query("SELECT COUNT(*) AS n FROM sms_log WHERE kind = 'otp'");
+  assert.equal(Number(n), 0);
+
+  // خروج
+  const out = await c.req('POST', '/logout', { form: { _csrf: await c.csrf('/customers') } });
+  assert.equal(out.status, 303);
+  assert.equal((await c.req('GET', '/customers')).status, 302);
+});
+
+it('ورود با پیامک: کد تصادفی هش‌شده، یک‌بارمصرف، ارسال دوباره و انقضا', async t => {
+  const sms = require('../src/services/sms');
+  const sent = [];
+  const original = sms.sendOtp;
+  sms.sendOtp = async (mobile, code) => { sent.push({ mobile, code }); return { ok: true, status: 'sent' }; };
+  t.after(() => { sms.sendOtp = original; });
+
+  const c = new Client();
+  assert.equal((await c.requestCode(SMS_PHONE)).status, 303);
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].mobile, '9120000001');
+  assert.match(sent[0].code, /^\d{6}$/);
+  const [[row]] = await db.pool.query("SELECT code_hash, delivery FROM login_otps WHERE phone = '9120000001' ORDER BY created_at DESC LIMIT 1");
+  assert.equal(row.delivery, 'sms');
+  assert.notEqual(row.code_hash, sent[0].code, 'کد به‌صورت خام ذخیره نمی‌شود');
+
+  // ارسال دوباره پیش از ۶۰ ثانیه پیامک جدیدی نمی‌فرستد
+  const resend = await c.req('POST', '/login/resend', { form: { _csrf: c.loginCsrf } });
+  assert.equal(resend.status, 303);
+  assert.equal(sent.length, 1);
+  assert.match((await c.req('GET', '/login')).text_, /data-countdown="\d+"/);
+
+  const ok = await c.verifyCode(sent[0].code);
+  assert.equal(ok.status, 303);
+  assert.equal(ok.headers.get('location'), '/');
+
+  // همان کد دوباره پذیرفته نمی‌شود
+  const c2 = new Client();
+  await c2.requestCode(SMS_PHONE);
+  assert.equal(sent.length, 2, 'کد قبلی مصرف شده بود؛ کد جدید ارسال شد');
+  const reused = await c2.verifyCode(sent[0].code === sent[1].code ? '000000' : sent[0].code);
+  assert.equal(reused.status, 401);
+
+  // کد منقضی‌شده
+  await db.pool.query("UPDATE login_otps SET expires_at = ? WHERE phone = '9120000001' AND consumed_at IS NULL", [new Date(Date.now() - 1000)]);
+  const expired = await c2.verifyCode(sent[1].code);
+  assert.equal(expired.status, 401);
+  assert.match(expired.text_, /منقضی/);
+  assert.doesNotMatch(expired.text_, /disabled data-countdown/, 'دکمه ارسال دوباره بلافاصله فعال است');
+  await c2.req('POST', '/login/resend', { form: { _csrf: c2.loginCsrf } });
+  assert.equal(sent.length, 3);
+  assert.equal((await c2.verifyCode(sent[2].code)).status, 303);
+});
+
+it('ورود: سقف تلاش هر کد، شماره غیرمدیر و قفل شماره', async t => {
+  const sms = require('../src/services/sms');
+  const sent = [];
+  const original = sms.sendOtp;
+  sms.sendOtp = async (mobile, code) => { sent.push(code); return { ok: true, status: 'sent' }; };
+  t.after(() => { sms.sendOtp = original; });
+
+  const c = new Client();
+  await c.requestCode(SMS_PHONE);
+  const code = sent.at(-1);
+  const wrongCode = code === '123456' ? '654321' : '123456';
+  for (let i = 0; i < 4; i++) assert.equal((await c.verifyCode(wrongCode)).status, 401);
+  const fifth = await c.verifyCode(wrongCode);
+  assert.match(fifth.text_, /این کد باطل شد/);
+  const late = await c.verifyCode(code);
+  assert.equal(late.status, 401, 'پس از ۵ تلاش اشتباه، حتی کد درست هم پذیرفته نمی‌شود');
+
+  // شماره غیرمدیر: همان پاسخ مرحله اول (بدون افشای مدیر بودن)، ولی پیامکی نمی‌رود و ورود ممکن نیست
+  const stranger = new Client();
+  const before = sent.length;
+  const start = await stranger.requestCode('09350000000');
+  assert.equal(start.status, 303);
+  assert.match((await stranger.req('GET', '/login')).text_, /name="code"/);
+  assert.equal(sent.length, before);
+  assert.equal((await stranger.verifyCode('000000')).status, 401);
+
+  // قفل شماره پس از تلاش‌های ناموفق زیاد در یک ساعت، و سقف درخواست کد
+  const now = new Date();
+  await db.pool.query(
+    "INSERT INTO login_otps (id, phone, code_hash, delivery, failed, expires_at, consumed_at, created_at) VALUES ('t-lock', '9350000001', ?, 'none', 10, ?, ?, ?)",
+    ['0'.repeat(64), now, now, now]);
+  const locked = await new Client().requestCode('09350000001');
+  assert.equal(locked.status, 429);
+  assert.ok(Number(locked.headers.get('retry-after')) > 0);
+  assert.match(locked.text_, /تلاش‌های ناموفق زیادی برای این شماره/);
+
+  for (let i = 0; i < 5; i++) {
+    await db.pool.query(
+      "INSERT INTO login_otps (id, phone, code_hash, delivery, expires_at, consumed_at, created_at) VALUES (?, '9350000002', ?, 'none', ?, ?, ?)",
+      [`t-cap-${i}`, '0'.repeat(64), now, now, now]);
+  }
+  const capped = await new Client().requestCode('09350000002');
+  assert.equal(capped.status, 429);
+  assert.match(capped.text_, /کدهای زیادی برای این شماره/);
+
+  // کد ثابت تحت تأثیر این محدودیت‌ها نیست
+  await new Client().login();
 });
 
 it('کالا: خطای اعتبارسنجی 422 با حفظ ورودی؛ ثبت موفق', async () => {

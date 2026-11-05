@@ -542,4 +542,65 @@
     form.addEventListener('change', function (e) { if (e.target.name === name) update(); });
     update();
   });
+
+  /* ---------------- شمارش معکوس (اعتبار کد ورود / ارسال دوباره) ----------------
+   * <span data-countdown="SEC" data-countdown-done="متن پایان">  |  <button disabled data-countdown="SEC"> … <span data-countdown-label>
+   * زمان از ساعت سیستم محاسبه می‌شود تا در تب پس‌زمینه (که تایمرها کند می‌شوند) عقب نماند. */
+  var timers = $$('[data-countdown]');
+  if (timers.length) {
+    var t0 = Date.now();
+    var mmss = function (sec) {
+      var m = Math.floor(sec / 60), s = sec % 60;
+      return Jel.toFaDigits((m < 10 ? '0' : '') + m + ':' + (s < 10 ? '0' : '') + s);
+    };
+    var tick = function () {
+      var elapsed = Math.floor((Date.now() - t0) / 1000);
+      var running = false;
+      timers.forEach(function (el) {
+        if (el.hasAttribute('data-countdown-ended')) return;
+        var left = Math.max(0, Number(el.dataset.countdown) - elapsed);
+        var label = el.querySelector('[data-countdown-label]') || (el.tagName === 'BUTTON' ? null : el);
+        if (left > 0) {
+          running = true;
+          if (label) label.textContent = mmss(left);
+          return;
+        }
+        el.setAttribute('data-countdown-ended', '');
+        if (el.tagName === 'BUTTON') {
+          el.disabled = false;
+          if (label) label.hidden = true;
+        } else if (el.dataset.countdownDone) {
+          el.textContent = el.dataset.countdownDone;
+        }
+      });
+      if (running) setTimeout(tick, 1000 - ((Date.now() - t0) % 1000) + 20);
+    };
+    tick();
+  }
+
+  /* ---------------- ورودی کد یک‌بارمصرف ----------------
+   * فقط رقم (فارسی/عربی به انگلیسی)، و با کامل شدن کد (تایپ، چسباندن یا پرکردن خودکار) فرم ارسال می‌شود. */
+  var otpInput = $('input[data-otp]');
+  if (otpInput) {
+    var otpLen = Number(otpInput.dataset.otp) || 6;
+    var lastSubmitted = '';
+    otpInput.addEventListener('input', function () {
+      var digits = Jel.digitsOnly(otpInput.value).slice(0, otpLen);
+      if (otpInput.value !== digits) otpInput.value = digits;
+      if (digits.length === otpLen && digits !== lastSubmitted) {
+        lastSubmitted = digits;
+        if (otpInput.form.requestSubmit) otpInput.form.requestSubmit(); else otpInput.form.submit();
+      }
+    });
+    // WebOTP (Chrome اندروید): خواندن کد از پیامکی که خط آخرش «@دامنه #کد» است
+    if ('OTPCredential' in window && navigator.credentials) {
+      var ac = new AbortController();
+      otpInput.form.addEventListener('submit', function () { ac.abort(); });
+      navigator.credentials.get({ otp: { transport: ['sms'] }, signal: ac.signal }).then(function (cred) {
+        if (!cred || !cred.code) return;
+        otpInput.value = cred.code;
+        otpInput.dispatchEvent(new Event('input', { bubbles: true }));
+      }).catch(function () { /* کاربر اجازه نداد یا پشتیبانی نشد */ });
+    }
+  }
 })();

@@ -1,7 +1,6 @@
 'use strict';
 // تست‌های واحد منطق خالص (بدون نیاز به دیتابیس)
-process.env.ADMIN_USERNAME = process.env.ADMIN_USERNAME || 'tester';
-process.env.ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || 'test-pass-123';
+process.env.ADMIN_PHONES = process.env.ADMIN_PHONES || '09120000001';
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -9,7 +8,7 @@ const n = require('../src/lib/normalize');
 const v = require('../src/lib/validate');
 const { computeTotals } = require('../src/lib/invoice-calc');
 const { paginate, pageParam } = require('../src/lib/paginate');
-const { hashPassword, verifyPassword, safeEqual } = require('../src/lib/password');
+const { safeEqual, hmac, randomDigits } = require('../src/lib/crypto');
 const { icon } = require('../src/lib/icons');
 
 test('normalize: ارقام فارسی/عربی و جداکننده‌ها', () => {
@@ -99,14 +98,22 @@ test('paginate', () => {
   assert.equal(pageParam(['2']), 1);
 });
 
-test('password: هش و مقایسه امن', async () => {
-  const h = await hashPassword('correct horse');
-  assert.match(h, /^scrypt:16384:8:1:/);
-  assert.equal(await verifyPassword('correct horse', h), true);
-  assert.equal(await verifyPassword('wrong', h), false);
-  assert.equal(await verifyPassword('x', 'garbage'), false);
+test('crypto: مقایسه امن، HMAC و کد تصادفی', () => {
   assert.equal(safeEqual('abc', 'abc'), true);
   assert.equal(safeEqual('abc', 'abcd'), false);
+  assert.match(hmac('k', 'v'), /^[0-9a-f]{64}$/);
+  assert.notEqual(hmac('k', 'v'), hmac('k2', 'v'));
+  for (let i = 0; i < 50; i++) assert.match(randomDigits(6), /^\d{6}$/);
+});
+
+test('normalize: موبایل ایران', () => {
+  assert.equal(n.toMobile('۰۹۱۲۱۱۱۲۲۳۳'), '9121112233');
+  assert.equal(n.toMobile('+98 912 111 2233'), '9121112233');
+  assert.equal(n.toMobile('00989121112233'), '9121112233');
+  assert.equal(n.toMobile('9121112233'), '9121112233');
+  assert.equal(n.toMobile('02112345678'), null);
+  assert.equal(n.toMobile('0992509723'), null);
+  assert.equal(n.toMobile(''), null);
 });
 
 test('icons: SVG سمت سرور و خطا برای نام ناشناخته', () => {

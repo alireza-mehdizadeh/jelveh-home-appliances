@@ -174,6 +174,21 @@ async function migrate() {
     INDEX idx_sms_invoice (invoice_id, kind, created_at)
   ) ${TABLE_OPTS}`);
 
+  // چالش‌های ورود با کد یک‌بارمصرف؛ فقط هش کد ذخیره می‌شود. phone = موبایل ۱۰ رقمی (9xxxxxxxxx)
+  await pool.query(`CREATE TABLE IF NOT EXISTS login_otps (
+    id VARCHAR(64) PRIMARY KEY,
+    phone VARCHAR(16) NOT NULL,
+    code_hash CHAR(64) NOT NULL,
+    delivery VARCHAR(8) NOT NULL,
+    failed TINYINT UNSIGNED NOT NULL DEFAULT 0,
+    expires_at DATETIME NOT NULL,
+    consumed_at DATETIME NULL,
+    ip VARCHAR(64) NOT NULL DEFAULT '',
+    created_at DATETIME NOT NULL,
+    INDEX idx_otp_phone (phone, created_at),
+    INDEX idx_otp_created (created_at)
+  ) ${TABLE_OPTS}`);
+
   await runOnce('unitCostBackfilled', async () => {
     // فاکتورهای قدیمی قیمت خرید ذخیره‌شده ندارند؛ با قیمت خرید فعلی کالا تخمین زده می‌شود.
     await pool.query(`UPDATE invoice_items ii JOIN products p ON p.id = ii.product_id

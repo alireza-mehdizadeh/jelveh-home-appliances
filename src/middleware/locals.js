@@ -1,4 +1,5 @@
 'use strict';
+const { currentUser } = require('./auth');
 
 /**
  * متغیرهای مشترک قالب‌ها + پیام فلش.
@@ -6,7 +7,7 @@
  */
 function locals() {
   return (req, res, next) => {
-    res.locals.user = (req.session && req.session.user) || null;
+    res.locals.user = currentUser(req);
     res.locals.currentPath = req.path;
     res.locals.flash = null;
 

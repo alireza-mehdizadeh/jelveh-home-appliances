@@ -14,7 +14,6 @@
     "build:css": "tailwindcss -i ./assets/tailwind.css -o ./public/css/app.css --minify",
     "seed": "node scripts/seed.js",
     "seed:fresh": "node scripts/seed.js --fresh",
-    "hash-password": "node scripts/hash-password.js",
     "lint": "eslint .",
     "test": "node --test --test-concurrency=1 \"test/**/*.test.js\"",
     "postinstall": "node scripts/vendor.js"

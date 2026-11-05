@@ -67,6 +67,13 @@ function normalizePhone(value) {
   return s.startsWith('00') ? '+' + s.slice(2) : s;
 }
 
+/** فقط موبایل ایران: خروجی ۱۰ رقمی 9xxxxxxxxx (بدون صفر/۹۸ ابتدایی) یا null */
+function toMobile(value) {
+  const d = toEnDigits(value).replace(/\D/g, '');
+  const m = d.match(/^(?:0098|98|0)?(9\d{9})$/);
+  return m ? m[1] : null;
+}
+
 function normalizeDigits(value) {
   return toEnDigits(value).replace(/[\s\-‌]/g, '');
 }
@@ -91,6 +98,7 @@ module.exports = {
   cleanMultiline,
   parseAmount,
   normalizePhone,
+  toMobile,
   normalizeDigits,
   searchVariants,
   likeEscape

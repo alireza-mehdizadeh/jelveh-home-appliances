@@ -1,7 +1,7 @@
 'use strict';
 // محافظت CSRF با توکن همگام (synchronizer token) ذخیره‌شده در سشن.
 const crypto = require('crypto');
-const { safeEqual } = require('../lib/password');
+const { safeEqual } = require('../lib/crypto');
 const { HttpError } = require('../lib/http-error');
 
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);

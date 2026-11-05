@@ -10,7 +10,7 @@ const config = require('../config');
 const { pool } = require('../db/pool');
 const settings = require('./settings');
 const { faNum } = require('../lib/format');
-const { toEnDigits } = require('../lib/normalize');
+const { toMobile } = require('../lib/normalize');
 
 const PARAM_MAX = 25;
 const STATUS_MESSAGES = {
@@ -30,13 +30,6 @@ const STATUS_MESSAGES = {
   117: 'متن پیامک تأیید نشده است',
   123: 'خط ارسال نیاز به فعال‌سازی دارد'
 };
-
-/** فقط موبایل ایران: خروجی ۹xxxxxxxxx (قالب پاسخ‌های SMS.ir) یا null */
-function toMobile(phone) {
-  const d = toEnDigits(String(phone || '')).replace(/\D/g, '');
-  const m = d.match(/^(?:0098|98|0)?(9\d{9})$/);
-  return m ? m[1] : null;
-}
 
 /** جایگزینی {name} و ... در متن */
 function render(text, vars) {
@@ -85,20 +78,22 @@ async function log({ invoiceId, phone, kind, message, status, ref = '', error = 
 }
 
 /**
- * @param {{phone:string, kind:'reminder'|'receipt'|'test', invoiceId?:string, text:string, templateId?:string, params?:Record<string,string>}} msg
+ * @param {{phone:string, kind:'reminder'|'receipt'|'test'|'otp', invoiceId?:string, text:string, logText?:string,
+ *          templateId?:string, params?:Record<string,string>}} msg
+ *   logText: متنی که به‌جای text در sms_log ذخیره می‌شود (برای پیامک‌های محرمانه مثل کد ورود)
  * @returns {Promise<{ok:boolean, status:'sent'|'logged'|'failed', error?:string}>}
  */
-async function send({ phone, kind, invoiceId, text, templateId, params = {} }) {
+async function send({ phone, kind, invoiceId, text, logText = text, templateId, params = {} }) {
   const mobile = toMobile(phone);
   if (!mobile) {
-    await log({ invoiceId, phone: String(phone || ''), kind, message: text, status: 'failed', error: 'شماره موبایل ایران نیست' });
+    await log({ invoiceId, phone: String(phone || ''), kind, message: logText, status: 'failed', error: 'شماره موبایل ایران نیست' });
     return { ok: false, status: 'failed', error: `شماره ${phone} موبایل معتبر ایران نیست.` };
   }
   const shown = '0' + mobile;
 
   if (config.sms.driver !== 'smsir') {
     if (!config.isTest) console.log(`[sms:log] ${kind} → ${shown}\n${text}`);
-    await log({ invoiceId, phone: shown, kind, message: text, status: 'logged' });
+    await log({ invoiceId, phone: shown, kind, message: logText, status: 'logged' });
     return { ok: true, status: 'logged' };
   }
 
@@ -118,7 +113,7 @@ async function send({ phone, kind, invoiceId, text, templateId, params = {} }) {
   } catch (err) {
     result = { ok: false, error: err.name === 'TimeoutError' ? 'پاسخی از SMS.ir دریافت نشد (timeout)' : `خطای ارتباط با SMS.ir: ${err.message}` };
   }
-  await log({ invoiceId, phone: shown, kind, message: text, status: result.ok ? 'sent' : 'failed', ref: result.ref, error: result.error });
+  await log({ invoiceId, phone: shown, kind, message: logText, status: result.ok ? 'sent' : 'failed', ref: result.ref, error: result.error });
   return result.ok ? { ok: true, status: 'sent' } : { ok: false, status: 'failed', error: result.error };
 }
 
@@ -150,6 +145,23 @@ function sendReceipt(bal, amount) {
   });
 }
 
+/**
+ * پیامک کد ورود. کد هرگز در sms_log ذخیره نمی‌شود.
+ * حالت قالب: SMSIR_OTP_TEMPLATE_ID با پارامتر #CODE#. حالت متن آزاد: با خط آخر «@دامنه #کد» برای پرکردن خودکار (WebOTP).
+ */
+function sendOtp(mobile, code) {
+  const s = settings.get();
+  let text = `کد ورود به پنل ${s.storeName}: ${code}\nاین کد را در اختیار هیچ‌کس قرار ندهید.`;
+  const host = config.publicUrl ? new URL(config.publicUrl).host : '';
+  if (host) text += `\n\n@${host} #${code}`;
+  return send({
+    phone: mobile, kind: 'otp', text,
+    logText: 'کد ورود به پنل (محرمانه)',
+    templateId: config.sms.otpTemplateId,
+    params: { CODE: code }
+  });
+}
+
 /** آخرین پیامک‌های یک فاکتور */
 async function history(invoiceId, limit = 10) {
   const [rows] = await pool.query(
@@ -173,8 +185,9 @@ function status() {
     mode: s.reminderTemplateId ? 'template' : s.lineNumber ? 'text' : 'none',
     lineNumber: s.lineNumber,
     reminderTemplateId: s.reminderTemplateId,
-    receiptTemplateId: s.receiptTemplateId
+    receiptTemplateId: s.receiptTemplateId,
+    otpTemplateId: s.otpTemplateId
   };
 }
 
-module.exports = { toMobile, render, payUrl, publicUrlWarning, send, sendReminder, sendReceipt, history, remindedRecently, status };
+module.exports = { toMobile, render, payUrl, publicUrlWarning, send, sendReminder, sendReceipt, sendOtp, history, remindedRecently, status };

@@ -250,6 +250,11 @@ input[type="checkbox"].chk { width: 16px; height: 16px; flex-shrink: 0; accent-c
 /* آیکون همیشه سمت راست (صفحه RTL است)؛ padding فیزیکی تا در ورودی‌های dir=ltr هم روی متن نیفتد */
 .login-field > .ico { position: absolute; right: .75rem; top: 50%; transform: translateY(-50%); color: var(--faint); pointer-events: none; }
 .login-field .input { padding-right: 2.3rem; padding-left: .75rem; }
+/* ورودی کد یک‌بارمصرف: ارقام درشت و فاصله‌دار؛ text-indent فاصله اضافه حرف آخر را جبران می‌کند */
+.otp-input { text-align: center; font-size: 1.35rem; font-weight: 800; letter-spacing: .55em; text-indent: .55em; font-variant-numeric: tabular-nums; padding-top: .55rem; padding-bottom: .55rem; }
+.otp-input::placeholder { letter-spacing: normal; }
+.otp-actions { display: flex; align-items: center; justify-content: space-between; gap: .5rem; margin-top: .75rem; }
+.otp-actions .btn-ghost[disabled] { opacity: .55; cursor: not-allowed; }
 
 /* ================= Custom searchable select ================= */
 .cs { position: relative; min-width: 0; }

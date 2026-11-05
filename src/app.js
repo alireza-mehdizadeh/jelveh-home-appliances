@@ -13,7 +13,7 @@ const { MySQLSessionStore } = require('./db/session-store');
 const { security, noStore } = require('./middleware/security');
 const { csrf } = require('./middleware/csrf');
 const { locals } = require('./middleware/locals');
-const { requireAuth } = require('./middleware/auth');
+const { requireAuth, currentUser } = require('./middleware/auth');
 const { notFound, errorHandler } = require('./middleware/errors');
 const settings = require('./services/settings');
 
@@ -101,7 +101,7 @@ function createApp({ sessionStore } = {}) {
     res.locals.store = settings.store();
     res.locals.settings = settings.get();
     res.locals.navBadges = { pendingClaims: 0 };
-    if (req.session.user && req.method === 'GET' && !req.path.startsWith('/api/')) {
+    if (currentUser(req) && req.method === 'GET' && !req.path.startsWith('/api/')) {
       try { res.locals.navBadges.pendingClaims = await db.payments.pendingCount(); } catch { /* نمایش منو مهم‌تر است */ }
     }
     next();
