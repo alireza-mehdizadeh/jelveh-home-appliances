@@ -1,4 +1,5 @@
 'use strict';
+const crypto = require('crypto');
 const { pool, uid, withTransaction } = require('./pool');
 const customers = require('./customers');
 const { computeTotals } = require('../lib/invoice-calc');
@@ -13,7 +14,8 @@ function mapItem(it) {
     qty: Number(it.qty),
     unitPrice: Number(it.unit_price),
     fee: Number(it.fee || 0), // کارمزد هر واحد (فقط فروش غیرنقدی)
-    lineTotal: Number(it.line_total)
+    lineTotal: Number(it.line_total),
+    unitCost: it.unit_cost === null || it.unit_cost === undefined ? null : Number(it.unit_cost)
   };
 }
 
@@ -42,6 +44,8 @@ function mapInvoice(r, items = []) {
     total: Number(r.total),
     payment: r.payment || 'نقدی',
     notes: r.notes || '',
+    payToken: r.pay_token || null,
+    paid: r.paid !== undefined ? Number(r.paid) : null,
     createdAt: r.created_at
   };
 }
@@ -65,7 +69,8 @@ async function list({ q = '', page = 1, pageSize = 25 } = {}) {
   const sql = where.length ? 'WHERE ' + where.join(' AND ') : '';
   const [[{ total }]] = await pool.query(`SELECT COUNT(*) AS total FROM invoices i ${sql}`, params);
   const [rows] = await pool.query(
-    `SELECT i.*, (SELECT COUNT(*) FROM invoice_items ii WHERE ii.invoice_id = i.id) AS item_count
+    `SELECT i.*, (SELECT COUNT(*) FROM invoice_items ii WHERE ii.invoice_id = i.id) AS item_count,
+            (SELECT COALESCE(SUM(amount), 0) FROM payments p WHERE p.invoice_id = i.id AND p.status = 'confirmed') AS paid
      FROM invoices i ${sql} ORDER BY i.created_at DESC, i.number DESC LIMIT ? OFFSET ?`,
     [...params, pageSize, (page - 1) * pageSize]);
   return { rows: rows.map(r => mapInvoice(r)), total: Number(total) };
@@ -95,7 +100,7 @@ async function findByRequestId(requestId) {
  * @param {{id:string}|{create:object}} p.customer مشتری موجود یا مشخصات مشتری جدید
  * @param {{productId:string, qty:number, fee:number}[]} p.lines اقلام ادغام‌شده (بدون تکرار)
  */
-async function create({ customer, lines, discount = 0, payment = 'نقدی', notes = '', requestId = null }) {
+async function create({ customer, lines, discount = 0, payment = 'نقدی', notes = '', requestId = null, prepayment = null }) {
   if (!lines.length) throw new UserError('حداقل یک کالا به فاکتور اضافه کنید.');
 
   try {
@@ -119,13 +124,13 @@ async function create({ customer, lines, discount = 0, payment = 'نقدی', not
       const sorted = [...lines].sort((a, b) => (a.productId < b.productId ? -1 : 1));
       const priced = [];
       for (const l of sorted) {
-        const [rows] = await conn.query('SELECT id, name, stock, sale_price FROM products WHERE id = ? FOR UPDATE', [l.productId]);
+        const [rows] = await conn.query('SELECT id, name, stock, sale_price, purchase_price FROM products WHERE id = ? FOR UPDATE', [l.productId]);
         const p = rows[0];
         if (!p) throw new UserError('یکی از کالاهای فاکتور دیگر وجود ندارد؛ صفحه را تازه کنید.');
         if (l.qty > Number(p.stock)) {
           throw new UserError(`موجودی «${p.name}» کافی نیست (موجودی فعلی: ${faNum(p.stock)} عدد، درخواستی: ${faNum(l.qty)}).`);
         }
-        priced.push({ productId: p.id, productName: p.name, qty: l.qty, unitPrice: Number(p.sale_price), fee: l.fee });
+        priced.push({ productId: p.id, productName: p.name, qty: l.qty, unitPrice: Number(p.sale_price), unitCost: Number(p.purchase_price), fee: l.fee });
       }
       // ترتیب اقلام همان ترتیب انتخاب کاربر بماند
       const order = new Map(lines.map((l, i) => [l.productId, i]));
@@ -133,6 +138,9 @@ async function create({ customer, lines, discount = 0, payment = 'نقدی', not
 
       const totals = computeTotals(priced, discount);
       if (!totals.safe) throw new UserError('مبلغ فاکتور بیش از حد مجاز است.');
+      if (prepayment && prepayment.amount > totals.total) {
+        throw new UserError(`پیش‌پرداخت (${faNum(prepayment.amount)}) از جمع فاکتور (${faNum(totals.total)} تومان) بیشتر است.`, { field: 'prepayment' });
+      }
 
       for (const l of priced) {
         const [res] = await conn.query('UPDATE products SET stock = stock - ? WHERE id = ? AND stock >= ?', [l.qty, l.productId, l.qty]);
@@ -154,8 +162,15 @@ async function create({ customer, lines, discount = 0, payment = 'نقدی', not
           totals.discount, totals.total, payment, notes, requestId, new Date()]);
       for (const l of totals.lines) {
         await conn.query(
-          'INSERT INTO invoice_items (invoice_id, product_id, product_name, qty, unit_price, fee, line_total) VALUES (?,?,?,?,?,?,?)',
-          [id, l.productId, l.productName, l.qty, l.unitPrice, l.fee, l.lineTotal]);
+          'INSERT INTO invoice_items (invoice_id, product_id, product_name, qty, unit_price, unit_cost, fee, line_total) VALUES (?,?,?,?,?,?,?,?)',
+          [id, l.productId, l.productName, l.qty, l.unitPrice, l.unitCost, l.fee, l.lineTotal]);
+      }
+      // پیش‌پرداخت فروش غیرنقدی به‌عنوان اولین پرداخت تأییدشده
+      if (payment === 'غیرنقدی' && prepayment && prepayment.amount > 0) {
+        await conn.query(
+          `INSERT INTO payments (id, invoice_id, amount, method, reference, note, status, source, paid_at, created_at)
+           VALUES (?,?,?,?,?,?,?,?,?,?)`,
+          [uid('pay'), id, prepayment.amount, prepayment.method, '', 'پیش‌پرداخت هنگام صدور فاکتور', 'confirmed', 'invoice', new Date(), new Date()]);
       }
       return { id, number, duplicate: false };
     });
@@ -187,4 +202,20 @@ async function remove(id) {
   });
 }
 
-module.exports = { list, recent, get, create, remove, mapInvoice };
+/** توکن لینک پرداخت فاکتور (در صورت نبود ساخته می‌شود؛ regenerate لینک قبلی را باطل می‌کند) */
+async function ensurePayToken(id, { regenerate = false } = {}) {
+  const [[row]] = await pool.query('SELECT pay_token FROM invoices WHERE id = ?', [id]);
+  if (!row) return null;
+  if (row.pay_token && !regenerate) return row.pay_token;
+  const token = crypto.randomBytes(9).toString('base64url'); // ۱۲ کاراکتر — کوتاه برای پیامک
+  await pool.query('UPDATE invoices SET pay_token = ? WHERE id = ?', [token, id]);
+  return token;
+}
+
+async function findByPayToken(token) {
+  if (!/^[A-Za-z0-9_-]{8,32}$/.test(String(token || ''))) return null;
+  const [[row]] = await pool.query('SELECT id FROM invoices WHERE pay_token = ?', [token]);
+  return row ? row.id : null;
+}
+
+module.exports = { list, recent, get, create, remove, mapInvoice, ensurePayToken, findByPayToken };

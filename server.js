@@ -3,6 +3,7 @@ const fs = require('fs');
 const path = require('path');
 const config = require('./src/config');
 const db = require('./src/db');
+const settings = require('./src/services/settings');
 const { createApp, PUBLIC_DIR } = require('./src/app');
 
 function preflight() {
@@ -22,6 +23,7 @@ async function main() {
   preflight();
   try {
     await db.init();
+    await settings.load();
   } catch (err) {
     console.error(`❌ اتصال به MySQL (${config.db.user}@${config.db.host}:${config.db.port}/${config.db.database}) ناموفق بود: ${err.message}`);
     process.exit(1);

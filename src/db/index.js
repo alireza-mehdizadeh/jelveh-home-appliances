@@ -12,5 +12,8 @@ module.exports = {
   products: require('./products'),
   customers: require('./customers'),
   invoices: require('./invoices'),
-  dashboard: require('./dashboard')
+  dashboard: require('./dashboard'),
+  payments: require('./payments'),
+  installments: require('./installments'),
+  expenses: require('./expenses')
 };

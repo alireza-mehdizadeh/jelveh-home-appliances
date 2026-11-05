@@ -40,7 +40,12 @@
             <td class="whitespace-nowrap muted"><%= faNum(inv.itemCount) %> قلم</td>
             <td class="whitespace-nowrap"><% if (inv.discount > 0) { %><span class="badge badge-amber"><%= faMoney(inv.discount) %></span><% } else { %><span class="faint">—</span><% } %></td>
             <td class="font-bold whitespace-nowrap" style="color:var(--green)"><%= faMoney(inv.total) %></td>
-            <td><span class="badge <%= inv.payment === 'نقدی' ? 'badge-green' : 'badge-blue' %>"><span class="dot"></span><%= inv.payment %></span></td>
+            <td class="whitespace-nowrap">
+              <span class="badge <%= inv.payment === 'نقدی' ? 'badge-green' : 'badge-blue' %>"><span class="dot"></span><%= inv.payment %></span>
+              <% if (inv.payment === 'غیرنقدی' && inv.paid !== null) { const rem = Math.max(0, inv.total - inv.paid); %>
+                <a href="/invoices/<%= encodeURIComponent(inv.id) %>#payments" class="block text-[11px] mt-1 <%= rem > 0 ? 'text-warn' : 'faint' %>"><%= rem > 0 ? 'مانده ' + faNum(rem) + ' ت' : 'تسویه‌شده' %></a>
+              <% } %>
+            </td>
             <td class="text-xs muted whitespace-nowrap"><%= faDate(inv.createdAt) %></td>
             <td class="whitespace-nowrap">
               <div class="row-actions">

@@ -120,17 +120,83 @@ async function migrate() {
   await ensureIndex('invoices', 'idx_invoices_customer', 'INDEX idx_invoices_customer (customer_id)');
   await ensureIndex('invoice_items', 'idx_items_product', 'INDEX idx_items_product (product_id)');
 
+  // ---- نسخه ۲: اقساط، هزینه‌ها، پیامک، تنظیمات قابل ویرایش ----
+  // مقدار تنظیمات (متن پایین فاکتور، قالب پیامک) ممکن است از ۲۵۵ کاراکتر بیشتر باشد
+  const [[vcol]] = await pool.query(
+    "SELECT DATA_TYPE AS t FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'settings' AND COLUMN_NAME = 'v'");
+  if (vcol && vcol.t === 'varchar') await pool.query('ALTER TABLE settings MODIFY v TEXT NOT NULL');
+
+  // قیمت خرید هر قلم در لحظه فروش (برای محاسبه سود)؛ NULL یعنی نامعلوم
+  await ensureColumn('invoice_items', 'unit_cost', 'DECIMAL(18,0) NULL');
+  // توکن غیرقابل حدس لینک پرداخت عمومی هر فاکتور
+  await ensureColumn('invoices', 'pay_token', 'VARCHAR(32) NULL');
+  await ensureIndex('invoices', 'uniq_invoices_pay_token', 'UNIQUE INDEX uniq_invoices_pay_token (pay_token)');
+  await ensureIndex('invoices', 'idx_invoices_payment', 'INDEX idx_invoices_payment (payment)');
+
+  await pool.query(`CREATE TABLE IF NOT EXISTS payments (
+    id VARCHAR(64) PRIMARY KEY,
+    invoice_id VARCHAR(64) NOT NULL,
+    amount DECIMAL(18,0) NOT NULL,
+    method VARCHAR(32) NOT NULL DEFAULT 'نقدی',
+    reference VARCHAR(100) NOT NULL DEFAULT '',
+    note VARCHAR(500) NOT NULL DEFAULT '',
+    status VARCHAR(16) NOT NULL DEFAULT 'confirmed',
+    source VARCHAR(16) NOT NULL DEFAULT 'admin',
+    paid_at DATETIME NOT NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_payments_invoice (invoice_id, status),
+    INDEX idx_payments_status (status),
+    INDEX idx_payments_paid (paid_at),
+    CONSTRAINT fk_payments_invoice FOREIGN KEY (invoice_id) REFERENCES invoices(id) ON DELETE CASCADE
+  ) ${TABLE_OPTS}`);
+
+  await pool.query(`CREATE TABLE IF NOT EXISTS expenses (
+    id VARCHAR(64) PRIMARY KEY,
+    title VARCHAR(200) NOT NULL,
+    category VARCHAR(100) NOT NULL DEFAULT '',
+    amount DECIMAL(18,0) NOT NULL,
+    spent_at DATE NOT NULL,
+    notes TEXT,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_expenses_spent (spent_at)
+  ) ${TABLE_OPTS}`);
+
+  await pool.query(`CREATE TABLE IF NOT EXISTS sms_log (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    invoice_id VARCHAR(64) NULL,
+    phone VARCHAR(32) NOT NULL,
+    kind VARCHAR(16) NOT NULL,
+    message TEXT NOT NULL,
+    status VARCHAR(16) NOT NULL,
+    provider_ref VARCHAR(100) NOT NULL DEFAULT '',
+    error VARCHAR(500) NOT NULL DEFAULT '',
+    created_at DATETIME NOT NULL,
+    INDEX idx_sms_invoice (invoice_id, kind, created_at)
+  ) ${TABLE_OPTS}`);
+
+  await runOnce('unitCostBackfilled', async () => {
+    // فاکتورهای قدیمی قیمت خرید ذخیره‌شده ندارند؛ با قیمت خرید فعلی کالا تخمین زده می‌شود.
+    await pool.query(`UPDATE invoice_items ii JOIN products p ON p.id = ii.product_id
+                      SET ii.unit_cost = p.purchase_price WHERE ii.unit_cost IS NULL`);
+  });
+
   // یک‌بار: یکسان‌سازی شماره‌های قدیمی (ارقام فارسی/فاصله/خط تیره) تا جست‌وجوی دقیق شماره کار کند.
   // UPDATE IGNORE: اگر نسخه نرمال‌شده با مشتری دیگری تکراری شود، آن ردیف دست‌نخورده می‌ماند.
-  const [[flag]] = await pool.query("SELECT COUNT(*) AS n FROM settings WHERE k = 'phonesNormalized'");
-  if (!Number(flag.n)) {
+  await runOnce('phonesNormalized', async () => {
     const [list] = await pool.query('SELECT id, phone FROM customers');
     for (const c of list) {
       const p = normalizePhone(c.phone);
       if (p && p !== c.phone) await pool.query('UPDATE IGNORE customers SET phone = ? WHERE id = ?', [p, c.id]);
     }
-    await pool.query("INSERT IGNORE INTO settings (k, v) VALUES ('phonesNormalized', '1')");
-  }
+  });
+}
+
+/** مایگریشن داده‌ای که فقط یک‌بار اجرا می‌شود (پرچم در جدول settings) */
+async function runOnce(flag, fn) {
+  const [[row]] = await pool.query('SELECT COUNT(*) AS n FROM settings WHERE k = ?', [flag]);
+  if (Number(row.n)) return;
+  await fn();
+  await pool.query("INSERT IGNORE INTO settings (k, v) VALUES (?, '1')", [flag]);
 }
 
 /** فقط یک‌بار اجرا می‌شود؛ فراخوانی‌های هم‌زمان منتظر همان اجرا می‌مانند. */

@@ -1,5 +1,5 @@
 <%- include('../partials/header') %>
-<% const hasFee = invoice.items.some(it => Number(it.fee) > 0); %>
+<% const hasFee = invoice.items.some(it => Number(it.fee) > 0); const credit = invoice.payment === 'غیرنقدی'; %>
 
 <div class="no-print flex flex-wrap gap-2 mb-3">
   <a href="/invoices" class="btn-ghost !text-xs"><%- icon('arrow-right', 'ico-sm') %>بازگشت به فاکتورها</a>
@@ -7,6 +7,9 @@
   <a href="/invoices/new" class="btn-secondary !text-xs"><%- icon('plus', 'ico-sm') %>فاکتور جدید</a>
   <% if (invoice.customerId) { %>
     <a href="/invoices/new?customerId=<%= encodeURIComponent(invoice.customerId) %>" class="btn-ghost !text-xs"><%- icon('repeat', 'ico-sm') %>فاکتور دیگر برای همین مشتری</a>
+  <% } %>
+  <% if (credit && balance) { %>
+    <a href="#payments" class="btn-ghost !text-xs"><%- icon('hand-coins', 'ico-sm') %>اقساط: <%= balance.remaining > 0 ? 'مانده ' + faNum(balance.remaining) + ' ت' : 'تسویه‌شده' %><% if (balance.pendingCount) { %> <span class="badge badge-amber !py-0"><%= faNum(balance.pendingCount) %> در انتظار</span><% } %></a>
   <% } %>
 </div>
 
@@ -37,6 +40,7 @@
     </div>
   </section>
 
+  <div class="inv-table-wrap">
   <table class="inv-table">
     <thead>
       <tr>
@@ -61,6 +65,7 @@
       <% }) %>
     </tbody>
   </table>
+  </div>
 
   <div class="inv-sum">
     <table>
@@ -69,6 +74,10 @@
         <% if (invoice.feeTotal > 0) { %><tr><th scope="row">جمع کارمزد (تومان)</th><td class="l"><b><%= faNum(invoice.feeTotal) %></b></td></tr><% } %>
         <tr><th scope="row">تخفیف (تومان)</th><td class="l"><b><%= faNum(invoice.discount) %></b></td></tr>
         <tr class="grand"><th scope="row">جمع قابل پرداخت (تومان)</th><td class="l"><%= faNum(invoice.total) %></td></tr>
+        <% if (credit && balance) { %>
+          <tr><th scope="row">پرداخت‌شده تا <%= faDateOnly(new Date()) %> (تومان)</th><td class="l"><b><%= faNum(balance.paid) %></b></td></tr>
+          <tr><th scope="row">مانده حساب (تومان)</th><td class="l"><b><%= faNum(balance.remaining) %></b></td></tr>
+        <% } %>
       </tbody>
     </table>
   </div>
@@ -85,8 +94,12 @@
     <div>مهر و امضای فروشنده<div class="sig">مهر فروشگاه</div></div>
     <div>مهر و امضای خریدار<div class="sig">تحویل کالا مورد تأیید است</div></div>
   </div>
-  <p class="inv-thanks">از اعتماد شما سپاسگزاریم — لطفاً این صورتحساب را جهت استفاده از ضمانت نزد خود نگه دارید.</p>
+  <% if (settings.invoiceFooter) { %><p class="inv-thanks whitespace-pre-line"><%= settings.invoiceFooter %></p><% } %>
 </article>
 </div>
+
+<% if (credit && balance) { %>
+  <%- include('payments-panel') %>
+<% } %>
 
 <%- include('../partials/footer') %>

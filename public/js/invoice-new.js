@@ -18,6 +18,7 @@
   var discountPercent = $('#discountPercent');
   var discountNote = $('#discountNote');
   var formErrors = $('#formErrors');
+  var prepaymentInput = $('#prepayment');
 
   /** @type {{productId:string, name:string, price:number, max:number, qty:number, fee:number, row?:HTMLTableRowElement}[]} */
   var lines = [];
@@ -49,6 +50,19 @@
     $('#feeView').textContent = Jel.faMoney(t.fee);
     $('#discView').textContent = t.disc > 0 ? '− ' + Jel.faMoney(t.disc) : Jel.faMoney(0);
     $('#grandTotal').textContent = Jel.faMoney(t.total);
+    // پیش‌پرداخت و مانده اقساط (فقط غیرنقدی)
+    var pre = Jel.parseInt(prepaymentInput.value) || 0;
+    var preNote = $('#prepaymentNote');
+    if (pre > t.total) {
+      preNote.textContent = 'پیش‌پرداخت از جمع فاکتور بیشتر است و به ' + Jel.faMoney(t.total) + ' محدود می‌شود.';
+      preNote.classList.add('text-warn');
+      pre = t.total;
+    } else {
+      preNote.textContent = '';
+      preNote.classList.remove('text-warn');
+    }
+    $('#prepayView').textContent = Jel.faMoney(pre);
+    $('#remainView').textContent = Jel.faMoney(t.total - pre);
 
     if (discount.mode === 'percent') {
       if (document.activeElement !== discountInput) discountInput.value = t.disc ? Jel.faNum(t.disc) : '';
@@ -209,6 +223,10 @@
     var credit = isCredit();
     table.classList.toggle('show-fee', credit);
     $('#feeBar').hidden = !credit;
+    $('#prepaymentBox').hidden = !credit;
+    $('#creditRows').hidden = !credit;
+    prepaymentInput.disabled = !credit;
+    $('#prepaymentMethod').disabled = !credit;
     updateTotals();
   }
   $$('input[name="payment"]').forEach(function (r) { r.addEventListener('change', applyPaymentUI); });
@@ -241,6 +259,12 @@
     }
     clearFieldError(discountInput);
     updateTotals();
+  });
+  prepaymentInput.addEventListener('input', updateTotals);
+  prepaymentInput.addEventListener('blur', function () {
+    var t = totals();
+    var pre = Jel.parseInt(prepaymentInput.value) || 0;
+    if (pre > t.total) { prepaymentInput.value = t.total ? Jel.faNum(t.total) : ''; updateTotals(); }
   });
   discountInput.addEventListener('blur', function () {
     var t = totals();
@@ -362,6 +386,8 @@
     // تخفیف نهایی (پس از سقف) ارسال شود
     var t = totals();
     discountInput.value = t.disc ? Jel.faNum(t.disc) : '';
+    var pre = Math.min(Jel.parseInt(prepaymentInput.value) || 0, t.total);
+    prepaymentInput.value = pre ? Jel.faNum(pre) : '';
     syncItemsField();
   });
 

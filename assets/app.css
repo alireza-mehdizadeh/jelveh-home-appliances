@@ -151,8 +151,12 @@ a.badge-blue:hover { background: rgba(53, 120, 246, .22); }
 .alert-close { display: inline-flex; padding: .25rem; border-radius: .4rem; opacity: .7; cursor: pointer; }
 .alert-close:hover { opacity: 1; background: rgba(255, 255, 255, .06); }
 
-.stat { display: flex; align-items: flex-start; gap: .8rem; }
-.stat-num { font-weight: 800; font-size: 1.25rem; font-variant-numeric: tabular-nums; line-height: 1.5; overflow-wrap: anywhere; }
+/* آیکون کارت آمار گوشه کارت قرار می‌گیرد تا عدد تمام عرض را داشته باشد و وسط رقم شکسته نشود */
+.stat { position: relative; display: block; }
+.stat > .stat-ico { position: absolute; top: 1rem; inset-inline-end: 1rem; width: 30px; height: 30px; }
+@media (min-width: 768px) { .stat > .stat-ico { top: 1.25rem; inset-inline-end: 1.25rem; } }
+.stat .stat-lbl { padding-inline-end: 2.4rem; min-height: 1.6rem; }
+.stat-num { font-weight: 800; font-size: 1.3rem; font-variant-numeric: tabular-nums; line-height: 1.5; white-space: nowrap; }
 .stat-num small { font-size: .7rem; font-weight: 600; color: var(--muted); }
 .stat-lbl { font-size: .74rem; color: var(--muted); font-weight: 600; }
 .stat-sub { font-size: .7rem; color: var(--faint); margin-top: .15rem; }
@@ -296,6 +300,9 @@ input[type="checkbox"].chk { width: 16px; height: 16px; flex-shrink: 0; accent-c
 .invoice-paper { background: #fff; color: #111; border-radius: .5rem; max-width: 56rem; margin: 0 auto; padding: 1.25rem; font-size: 13px; line-height: 1.9; box-shadow: 0 10px 40px rgba(0, 0, 0, .45); }
 @media (min-width: 768px) { .invoice-paper { padding: 2rem 2.25rem; } }
 .invoice-paper table { border-collapse: collapse; width: 100%; }
+.inv-table-wrap { position: relative; overflow-x: auto; }
+.inv-table { min-width: 30rem; }
+@media (max-width: 639.98px) { .paper-stage { padding: .4rem; } .invoice-paper { padding: .9rem; } }
 .inv-head-title { text-align: center; font-weight: 800; font-size: 1.05rem; border: 1.5px solid #111; border-radius: .4rem; padding: .3rem; margin-bottom: .6rem; }
 .inv-meta { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .5rem; margin-bottom: .6rem; font-size: 12px; }
 .inv-box { border: 1.5px solid #111; border-radius: .4rem; padding: .5rem .75rem; margin-bottom: .6rem; }
@@ -330,6 +337,8 @@ input[type="checkbox"].chk { width: 16px; height: 16px; flex-shrink: 0; accent-c
   .invoice-paper { box-shadow: none !important; border-radius: 0 !important; max-width: none !important; margin: 0 !important; padding: 0 !important; }
   .inv-grid.cols-2 { grid-template-columns: 1fr 1fr; }
   .inv-sum table { width: 22rem; }
+  .inv-table-wrap { overflow: visible !important; }
+  .inv-table { min-width: 0 !important; }
   .inv-table, .inv-sum, .inv-sign { break-inside: avoid; }
   .inv-table thead th, .inv-box h2, .inv-sum tr.grand th, .inv-sum tr.grand td, .pay-check.on { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
@@ -337,3 +346,53 @@ input[type="checkbox"].chk { width: 16px; height: 16px; flex-shrink: 0; accent-c
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
 }
+
+/* ================= v2: filters, installments, payments, reports ================= */
+.js .js-hide { display: none !important; }
+.filter-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem; padding-block: .8rem !important; }
+.filter-controls { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+.filter-controls select.input { width: auto; min-width: 9rem; }
+select.input { appearance: none; background-image: linear-gradient(45deg, transparent 50%, var(--faint) 50%), linear-gradient(135deg, var(--faint) 50%, transparent 50%); background-position: left 1rem center, left .7rem center; background-size: 5px 5px; background-repeat: no-repeat; padding-left: 2rem; cursor: pointer; }
+select.input:disabled { opacity: .5; cursor: not-allowed; }
+select.input option { background: #141419; }
+
+.nav-badge { min-width: 1.25rem; height: 1.25rem; padding: 0 .35rem; border-radius: 9999px; background: var(--amber); color: #1c1917; font-size: .68rem; font-weight: 800; display: inline-flex; align-items: center; justify-content: center; }
+.stat-link { transition: border-color .15s; }
+.stat-link:hover { border-color: rgba(53, 120, 246, .5); }
+
+.alert-warn { background: rgba(251, 191, 36, .08); color: #fcd34d; border-color: rgba(251, 191, 36, .25); }
+.sms-status { display: flex; align-items: flex-start; gap: .6rem; border-radius: .75rem; padding: .75rem .9rem; font-size: .85rem; border: 1px solid; }
+.sms-status > .ico { margin-top: .2rem; }
+.sms-status.is-live { background: rgba(52, 211, 153, .07); border-color: rgba(52, 211, 153, .25); color: #6ee7b7; }
+.sms-status.is-log { background: rgba(251, 191, 36, .07); border-color: rgba(251, 191, 36, .25); color: #fcd34d; }
+code { font-size: .85em; background: rgba(255, 255, 255, .06); padding: .05rem .3rem; border-radius: .3rem; }
+
+.progress { height: 5px; border-radius: 9999px; background: rgba(255, 255, 255, .07); overflow: hidden; margin-top: .3rem; min-width: 4rem; }
+.progress > span { display: block; height: 100%; background: var(--green); border-radius: inherit; }
+.progress-lg { height: 8px; }
+.progress-red > span { background: var(--red); }
+
+.balance-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .5rem; }
+.balance-grid > div { border-radius: .75rem; background: rgba(255, 255, 255, .03); border: 1px solid var(--line-soft); padding: .6rem .75rem; text-align: center; }
+.balance-grid dt { font-size: .72rem; color: var(--muted); }
+.balance-grid dd { font-weight: 800; font-size: clamp(.8rem, 3.4vw, 1.05rem); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.balance-grid > div { padding-inline: .4rem; }
+
+.pending-claim { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .6rem; border-radius: .75rem; padding: .65rem .8rem; background: rgba(251, 191, 36, .06); border: 1px solid rgba(251, 191, 36, .25); }
+.table tr.is-muted td, .table tr.is-muted th { opacity: .5; }
+.copy-field { display: flex; gap: .4rem; }
+.copy-field .input { flex: 1; min-width: 0; }
+[data-copy].is-copied { border-color: var(--green) !important; color: var(--green) !important; }
+.sms-history { display: grid; gap: .45rem; }
+.sms-history li { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; padding-bottom: .45rem; border-bottom: 1px solid var(--line-soft); }
+.sms-history li:last-child { border-bottom: none; padding-bottom: 0; }
+
+.totals .credit-rows { border-top: 1px dashed var(--line); padding: 0 !important; display: block !important; }
+.credit-rows > div { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: .5rem 1rem; font-size: .83rem; }
+
+.bank-card { border-radius: 1rem; padding: 1rem 1.1rem; background: linear-gradient(135deg, #1e3a8a, #1d4ed8 55%, #3b82f6); color: #fff; box-shadow: 0 12px 30px rgba(29, 78, 216, .3); }
+.bank-card-number { flex: 1; min-width: 0; background: transparent; border: none; color: #fff; font-size: 1.25rem; font-weight: 800; letter-spacing: .08em; font-variant-numeric: tabular-nums; text-align: left; outline: none; }
+.bank-card .btn-secondary { background: rgba(255, 255, 255, .15); border-color: rgba(255, 255, 255, .25); color: #fff; }
+
+.pl-table { min-width: 860px; }
+.pl-table tfoot th, .pl-table tfoot td { font-weight: 800; background: rgba(255, 255, 255, .04); border-top: 1px solid var(--line); padding: .7rem .8rem; text-align: right; }

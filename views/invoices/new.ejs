@@ -95,6 +95,24 @@
         <label class="seg-opt"><input type="radio" name="payment" value="غیرنقدی" <%= credit ? 'checked' : '' %> /><span><%- icon('calendar-clock', 'ico-sm') %>غیرنقدی (نسیه)</span></label>
       </div>
 
+      <div id="prepaymentBox" class="card-inner mb-3"<%= credit ? '' : ' hidden' %>>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          <div>
+            <label class="label" for="prepayment">پیش‌پرداخت (تومان)</label>
+            <input id="prepayment" name="prepayment" type="text" inputmode="numeric" data-money dir="ltr" class="input mono" value="<%= draft.prepayment %>" placeholder="۰" aria-describedby="prepaymentNote" <%- invalid('prepayment') %> />
+          </div>
+          <div>
+            <label class="label" for="prepaymentMethod">روش دریافت</label>
+            <select id="prepaymentMethod" name="prepaymentMethod" class="input">
+              <% payChannels.forEach(m => { %><option<%= draft.prepaymentMethod === m ? ' selected' : '' %>><%= m %></option><% }) %>
+            </select>
+          </div>
+        </div>
+        <%- include('../partials/field-error', { id: 'prepayment', message: errors.prepayment }) %>
+        <p id="prepaymentNote" class="hint" aria-live="polite"></p>
+        <p class="hint"><%- icon('info', 'ico-sm') %><span>مانده فاکتور در بخش «اقساط و مطالبات» نگه‌داری می‌شود؛ مشتری هر زمان و هر مبلغی پرداخت کند، همان‌جا ثبت می‌کنید.</span></p>
+      </div>
+
       <label class="label" for="discountInput">تخفیف فاکتور (تومان)</label>
       <input id="discountInput" name="discount" type="text" inputmode="numeric" data-money dir="ltr" class="input mono" value="<%= draft.discount %>" placeholder="۰" aria-describedby="discountNote" <%- invalid('discount') %> />
       <%- include('../partials/field-error', { id: 'discount', message: errors.discount }) %>
@@ -158,6 +176,10 @@
         <div id="feeRow" hidden><dt>جمع کارمزد</dt><dd id="feeView" class="mono">۰ تومان</dd></div>
         <div><dt class="flex items-center gap-1.5"><%- icon('badge-percent', 'ico-sm') %>تخفیف</dt><dd id="discView" class="mono">۰ تومان</dd></div>
         <div class="grand"><dt>جمع کل قابل پرداخت</dt><dd id="grandTotal" class="mono">۰ تومان</dd></div>
+        <div id="creditRows" class="credit-rows"<%= credit ? '' : ' hidden' %>>
+          <div><dt>پیش‌پرداخت</dt><dd id="prepayView" class="mono">۰ تومان</dd></div>
+          <div><dt>مانده به اقساط</dt><dd id="remainView" class="mono" style="color:var(--amber)">۰ تومان</dd></div>
+        </div>
       </dl>
       <div id="formErrors" class="alert alert-error mt-3" role="alert" hidden></div>
       <button type="submit" class="btn-primary w-full !py-3 mt-3"><%- icon('check') %>ثبت فاکتور و کسر از موجودی</button>

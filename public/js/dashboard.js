@@ -40,7 +40,8 @@
     };
   };
 
-  var daily = data.daily || [];
+  var daily = data.series || [];
+  var monthly = data.granularity === 'month';
   var top = data.top || [];
   var stock = data.stock || [];
 
@@ -68,7 +69,7 @@
       interaction: { mode: 'index', intersect: false },
       plugins: { legend: { display: false }, tooltip: tooltip('تومان') },
       scales: {
-        x: { grid: { display: false }, ticks: { maxTicksLimit: 8, font: { size: 10 } } },
+        x: { grid: { display: false }, ticks: { maxTicksLimit: monthly ? 12 : 8, font: { size: 10 } } },
         y: { grid: grid, beginAtZero: true, ticks: { maxTicksLimit: 5, font: { size: 10 }, callback: fa } }
       }
     }
@@ -84,7 +85,7 @@
       responsive: true, maintainAspectRatio: false,
       plugins: { legend: { display: false }, tooltip: tooltip('') },
       scales: {
-        x: { grid: { display: false }, ticks: { maxTicksLimit: 6, font: { size: 10 } } },
+        x: { grid: { display: false }, ticks: { maxTicksLimit: monthly ? 12 : 6, font: { size: 10 } } },
         y: { grid: grid, beginAtZero: true, ticks: { precision: 0, font: { size: 10 }, callback: fa } }
       }
     }

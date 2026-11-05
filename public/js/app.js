@@ -471,4 +471,75 @@
 
   Jel.enhanceSelects = function (root) { $$('select[data-cs]', root).forEach(enhanceSelect); };
   Jel.enhanceSelects(document);
+
+  /* ---------------- فرم‌های فیلتر با ارسال خودکار ---------------- */
+  document.documentElement.classList.add('js');
+  $$('form[data-autosubmit]').forEach(function (form) {
+    var year = form.querySelector('select[name="y"]');
+    var month = form.querySelector('select[name="m"]');
+    form.addEventListener('change', function (e) {
+      if (e.target === year && month) {
+        month.disabled = !year.value;
+        if (!year.value) month.value = '';
+      }
+      form.requestSubmit ? form.requestSubmit() : form.submit();
+    });
+  });
+
+  /* ---------------- کپی در کلیپ‌بورد ---------------- */
+  function copyText(text) {
+    if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(text);
+    // روی HTTP (شبکه داخلی) Clipboard API در دسترس نیست
+    var ta = document.createElement('textarea');
+    ta.value = text;
+    ta.setAttribute('readonly', '');
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    var ok = false;
+    try { ok = document.execCommand('copy'); } catch (_) { ok = false; }
+    ta.remove();
+    return ok ? Promise.resolve() : Promise.reject(new Error('copy failed'));
+  }
+  document.addEventListener('click', function (e) {
+    var btn = e.target.closest && e.target.closest('[data-copy]');
+    if (!btn) return;
+    var src = $(btn.dataset.copy);
+    var text = btn.dataset.copyValue || (src && src.value) || '';
+    copyText(text).then(function () {
+      btn.classList.add('is-copied');
+      btn.setAttribute('aria-label', 'کپی شد');
+      setTimeout(function () { btn.classList.remove('is-copied'); }, 1500);
+    }, function () { if (src && src.select) src.select(); });
+  });
+
+  /* ---------------- پر کردن سریع یک فیلد (مثل «کل مانده») ---------------- */
+  document.addEventListener('click', function (e) {
+    var btn = e.target.closest && e.target.closest('[data-fill]');
+    if (!btn) return;
+    var target = $(btn.dataset.fill);
+    if (!target) return;
+    target.value = btn.dataset.value;
+    Jel.formatInput(target);
+    target.focus();
+  });
+
+  /* ---------------- انتخاب گروهی با چک‌باکس ---------------- */
+  $$('[data-check-all]').forEach(function (master) {
+    var name = master.dataset.checkAll;
+    var form = master.form || document;
+    var boxes = function () { return $$('input[type="checkbox"][name="' + name + '"]', form); };
+    var update = function () {
+      var all = boxes();
+      var n = all.filter(function (b) { return b.checked; }).length;
+      master.checked = n > 0 && n === all.length;
+      master.indeterminate = n > 0 && n < all.length;
+      $$('[data-requires-checked="' + name + '"]', form).forEach(function (b) { b.disabled = n === 0; });
+      $$('[data-checked-count="' + name + '"]', form).forEach(function (el) { el.textContent = n ? Jel.faNum(n) + ' مورد انتخاب شده' : ''; });
+    };
+    master.addEventListener('change', function () { boxes().forEach(function (b) { b.checked = master.checked; }); update(); });
+    form.addEventListener('change', function (e) { if (e.target.name === name) update(); });
+    update();
+  });
 })();

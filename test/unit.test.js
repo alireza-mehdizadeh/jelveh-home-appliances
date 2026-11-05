@@ -113,3 +113,58 @@ test('icons: SVG سمت سرور و خطا برای نام ناشناخته', ()
   assert.match(icon('search', 'ico-sm'), /^<svg [^>]*class="ico-sm"[^>]*aria-hidden="true"/);
   assert.throws(() => icon('no-such-icon'));
 });
+
+// ---------------- v2: تاریخ شمسی، بانک، پیامک، بازه گزارش ----------------
+const jalali = require('../src/lib/jalali');
+const banking = require('../src/lib/banking');
+const sms = require('../src/services/sms');
+const { resolvePeriod, buckets } = require('../src/lib/period');
+
+test('jalali: تبدیل، قالب و بازه ماه', () => {
+  const d = jalali.parseDate('۱۴۰۵/۸/۱۴');
+  assert.equal(d.getFullYear(), 2026);
+  assert.equal(d.getMonth(), 10);
+  assert.equal(d.getDate(), 5);
+  assert.equal(jalali.formatDate(d), '۱۴۰۵/۰۸/۱۴');
+  assert.equal(jalali.parseDate('1405-12-30'), null, 'اسفند ۱۴۰۵ کبیسه نیست');
+  assert.equal(jalali.parseDate('abc'), null);
+  const { start, end } = jalali.monthRange(1405, 12);
+  assert.equal(jalali.formatDate(start), '۱۴۰۵/۱۲/۰۱');
+  assert.equal(jalali.formatDate(end), '۱۴۰۶/۰۱/۰۱');
+});
+
+test('period: ماه، سال، پیش‌فرض و ورودی نامعتبر', () => {
+  assert.equal(resolvePeriod({}).kind, 'recent');
+  assert.equal(resolvePeriod({ y: '۱۴۰۴', m: '7' }).label, 'مهر ۱۴۰۴');
+  assert.equal(resolvePeriod({ y: '1404' }).kind, 'year');
+  assert.equal(buckets(resolvePeriod({ y: '1404' })).length, 12);
+  assert.equal(buckets(resolvePeriod({ y: '1404', m: '1' })).length, 31);
+  assert.equal(resolvePeriod({ y: '99999' }).kind, 'recent');
+  assert.equal(resolvePeriod({}, { defaultKind: 'month' }).kind, 'month');
+});
+
+test('banking: کارت (Luhn) و شبا (mod-97)', () => {
+  assert.equal(banking.isValidCard('6037990000000006'), true);
+  assert.equal(banking.isValidCard('6037990000000007'), false);
+  assert.equal(banking.normalizeCard('۶۰۳۷-۹۹۰۰ ۰۰۰۰ ۰۰۰۶'), '6037990000000006');
+  assert.equal(banking.isValidSheba(banking.normalizeSheba('ir82 0540 1026 8002 0817 9090 02')), true);
+  assert.equal(banking.isValidSheba('IR820540102680020817909003'), false);
+  assert.equal(banking.formatCard('6037990000000006'), '6037 9900 0000 0006');
+});
+
+test('sms: شماره موبایل و جایگزینی متغیرها', () => {
+  assert.equal(sms.toMobile('۰۹۱۲۱۲۳۴۵۶۷'), '9121234567');
+  assert.equal(sms.toMobile('+98 912 123 4567'), '9121234567');
+  assert.equal(sms.toMobile('02112345678'), null, 'تلفن ثابت پیامک نمی‌گیرد');
+  assert.equal(sms.render('{name} عزیز، {amount} — {unknown}', { name: 'علی', amount: '۱۰' }), 'علی عزیز، ۱۰ — {unknown}');
+});
+
+test('validate: پرداخت و اعلام واریز', () => {
+  const { validatePayment, validateClaim, validateExpense, validateSettings } = v;
+  assert.ok(validatePayment({ amount: '۲۰۰' }, { remaining: 100 }).errors.amount, 'بیش از مانده');
+  assert.deepEqual(validatePayment({ amount: '100', method: 'چک' }, { remaining: 100 }).errors, {});
+  assert.ok(validatePayment({ amount: '10', paidAt: '1499/01/01' }, { remaining: 100 }).errors.paidAt, 'تاریخ آینده');
+  assert.ok(validateClaim({ amount: '10' }, { remaining: 100 }).errors.reference);
+  assert.ok(validateExpense({ title: 'x', amount: '1' }).errors.spentAt, 'تاریخ هزینه الزامی');
+  assert.ok(validateSettings({ storeName: 'x', cardNumber: '123', smsReminderText: 'a', smsReceiptText: 'b' }).errors.cardNumber);
+});

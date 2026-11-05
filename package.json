@@ -27,6 +27,7 @@
     "express": "^5.3.0",
     "express-session": "^1.18.0",
     "helmet": "^8.3.0",
+    "jalaali-js": "^1.2.8",
     "lucide": "^1.52.0",
     "method-override": "^3.0.0",
     "mysql2": "^3.24.5"

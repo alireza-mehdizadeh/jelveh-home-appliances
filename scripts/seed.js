@@ -52,6 +52,32 @@ const LAST = ['محمدی', 'احمدی', 'رضایی', 'کریمی', 'حسین�
 const HOOD = ['تهران، نارمک، خیابان فرجام', 'تهران، سعادت‌آباد، بلوار دریا', 'تهران، پیروزی، خیابان نبرد', 'تهران، صادقیه، بلوار فردوس', 'کرج، گوهردشت، خیابان اصلی', 'تهران، شهرری، خیابان فداییان اسلام', 'تهران، پونک، بلوار میرزابابایی', 'تهران، افسریه، خیابان ۱۵ متری اول', 'تهران، ولنجک، خیابان یمن', 'کرج، مهرشهر، بلوار ارم'];
 const NOTES = ['', '', '', 'مشتری ثابت فروشگاه', 'خرید جهیزیه', 'پرداخت مرحله‌ای', 'معرفی از طرف آقای کریمی', 'ارسال با پیک'];
 
+/** پیش‌پرداخت و چند قسط تصادفی برای فاکتور غیرنقدی (بعضی تسویه، بعضی باز، یکی در انتظار تأیید) */
+let pendingSeeded = false;
+async function seedPayments(q, invoiceId, total, createdAt, now) {
+  const ins = (amount, method, paidAt, status = 'confirmed', source = 'admin', reference = '', note = '') => q(
+    `INSERT INTO payments (id, invoice_id, amount, method, reference, note, status, source, paid_at, created_at)
+     VALUES (?,?,?,?,?,?,?,?,?,?)`, [db.uid('pay'), invoiceId, amount, method, reference, note, status, source, paidAt, paidAt]);
+  let paid = 0;
+  if (Math.random() < 0.7) {
+    paid = Math.round((total * pick([0.2, 0.3, 0.5])) / 100000) * 100000;
+    if (paid > 0) await ins(paid, 'نقدی', createdAt, 'confirmed', 'invoice', '', 'پیش‌پرداخت هنگام صدور فاکتور');
+  }
+  const settle = Math.random() < 0.3;
+  for (let k = rnd(0, 3); k > 0 && paid < total; k--) {
+    const at = new Date(createdAt.getTime() + rnd(3, 25) * 86400000 * (4 - k));
+    if (at > now) break;
+    const amount = settle && k === 1 ? total - paid : Math.min(total - paid, Math.round((total * pick([0.1, 0.15, 0.2])) / 100000) * 100000);
+    if (amount <= 0) break;
+    await ins(amount, pick(['کارت به کارت', 'نقدی', 'کارتخوان']), at, 'confirmed', 'admin', String(rnd(100000, 999999)));
+    paid += amount;
+  }
+  if (!pendingSeeded && paid < total) {
+    pendingSeeded = true;
+    await ins(Math.min(total - paid, 5000000), 'کارت به کارت', new Date(now.getTime() - 3600000), 'pending', 'link', String(rnd(10000000, 99999999)), 'واریزکننده: نمونه — ۴ رقم آخر کارت: ۱۲۳۴');
+  }
+}
+
 async function main() {
   if (config.isProd && !FORCE) {
     console.error('❌ اجرای سید در production مجاز نیست (برای اجرای عمدی: --force).');
@@ -64,6 +90,9 @@ async function main() {
   if (FRESH) {
     console.log(`پاک‌سازی جداول دیتابیس «${config.db.database}»...`);
     await db.withTransaction(async conn => {
+      await conn.query('DELETE FROM payments');
+      await conn.query('DELETE FROM sms_log');
+      await conn.query('DELETE FROM expenses');
       await conn.query('DELETE FROM invoice_items');
       await conn.query('DELETE FROM invoices');
       await conn.query('DELETE FROM products');
@@ -119,7 +148,7 @@ async function main() {
       let p;
       do { p = pick(products); } while (chosen.has(p.id));
       chosen.add(p.id);
-      lines.push({ productId: p.id, productName: p.name, qty: rnd(1, 3), unitPrice: p.salePrice, fee: feeEach });
+      lines.push({ productId: p.id, productName: p.name, qty: rnd(1, 3), unitPrice: p.salePrice, unitCost: p.purchasePrice, fee: feeEach });
     }
     const gross = computeTotals(lines, 0).total;
     const pct = Math.random() < 0.4 ? pick([3, 5, 7, 10]) : 0;
@@ -132,11 +161,29 @@ async function main() {
       [id, number, cust.id, cust.name, cust.phone, cust.nationalId, cust.address, cust.notes,
         totals.discount, totals.total, payment, Math.random() < 0.25 ? 'تسویه در دو مرحله' : '', createdAt]);
     for (const l of totals.lines) {
-      await q('INSERT INTO invoice_items (invoice_id, product_id, product_name, qty, unit_price, fee, line_total) VALUES (?,?,?,?,?,?,?)',
-        [id, l.productId, l.productName, l.qty, l.unitPrice, l.fee, l.lineTotal]);
+      await q('INSERT INTO invoice_items (invoice_id, product_id, product_name, qty, unit_price, unit_cost, fee, line_total) VALUES (?,?,?,?,?,?,?,?)',
+        [id, l.productId, l.productName, l.qty, l.unitPrice, l.unitCost, l.fee, l.lineTotal]);
     }
+    if (payment === 'غیرنقدی') await seedPayments(q, id, totals.total, createdAt, now);
   }
   await q("UPDATE settings SET v = ? WHERE k = 'invoiceNo'", [String(number)]);
+
+  console.log('ثبت هزینه‌ها...');
+  for (let back = 0; back < 3; back++) {
+    const base = new Date(now.getFullYear(), now.getMonth() - back, 1);
+    const day = d => new Date(base.getFullYear(), base.getMonth(), d);
+    const items = [
+      ['اجاره مغازه', 'اجاره', 45000000, day(1)],
+      ['حقوق فروشنده', 'حقوق و دستمزد', 28000000, day(2)],
+      ['قبض برق و گاز', 'قبوض (آب، برق، گاز، تلفن)', rnd(15, 40) * 100000, day(rnd(5, 20))],
+      ['کرایه حمل بار', 'حمل و نقل', rnd(20, 80) * 100000, day(rnd(3, 25))]
+    ];
+    if (Math.random() < 0.6) items.push(['تبلیغات اینستاگرام', 'تبلیغات', rnd(30, 90) * 100000, day(rnd(1, 25))]);
+    for (const [title, category, amount, spentAt] of items) {
+      if (spentAt > now) continue;
+      await db.expenses.create({ title, category, amount, spentAt, notes: '' });
+    }
+  }
 
   const [[st]] = await q('SELECT (SELECT COUNT(*) FROM products) p, (SELECT COUNT(*) FROM customers) c, (SELECT COUNT(*) FROM invoices) i, COALESCE((SELECT SUM(total) FROM invoices),0) s');
   console.log(`تمام شد: ${st.p} کالا، ${st.c} مشتری، ${st.i} فاکتور — جمع فروش ${Number(st.s).toLocaleString('fa-IR')} تومان`);

@@ -1,0 +1,68 @@
+<%- include('../partials/header') %>
+<div class="page-hero">
+  <div><h1><%- icon('wallet-cards', 'ico-lg') %>هزینه‌ها</h1><p>هزینه‌های جاری فروشگاه (اجاره، حقوق، قبوض و ...) — در گزارش سود و زیان کسر می‌شوند</p></div>
+  <a href="/expenses/new" class="btn-primary"><%- icon('plus', 'ico-sm') %>ثبت هزینه</a>
+</div>
+
+<%- include('../partials/period-filter', { action: '/expenses', allowRecent: false }) %>
+
+<div class="grid grid-cols-1 lg:grid-cols-3 gap-3 items-start">
+  <section class="card lg:col-span-2" aria-labelledby="exp-list-title">
+    <div class="flex items-center justify-between gap-2 mb-3">
+      <h2 class="card-title" id="exp-list-title"><%- icon('receipt') %>هزینه‌های <%= period.label %></h2>
+      <span class="font-extrabold mono" style="color:var(--red)"><%= faMoney(total) %></span>
+    </div>
+    <div class="table-wrap">
+      <table class="table !min-w-[560px]">
+        <thead><tr><th scope="col">تاریخ</th><th scope="col">عنوان</th><th scope="col">دسته</th><th scope="col">مبلغ</th><th scope="col"><span class="sr-only">عملیات</span></th></tr></thead>
+        <tbody>
+          <% if (!rows.length) { %>
+            <tr><td colspan="5">
+              <div class="empty-state">
+                <div class="empty-ico"><%- icon('wallet-cards', 'ico-lg') %></div>
+                <h2>هزینه‌ای در این بازه ثبت نشده است</h2>
+                <p>هزینه‌هایی مثل اجاره، حقوق و قبوض را ثبت کنید تا سود خالص هر ماه درست محاسبه شود.</p>
+                <a href="/expenses/new" class="btn-primary mt-4"><%- icon('plus', 'ico-sm') %>ثبت هزینه</a>
+              </div>
+            </td></tr>
+          <% } %>
+          <% rows.forEach(e => { %>
+            <tr>
+              <td class="whitespace-nowrap text-xs"><%= faDateOnly(e.spentAt) %></td>
+              <td><b class="trunc block" style="max-width:220px" title="<%= e.title %>"><%= e.title %></b><% if (e.notes) { %><small class="faint trunc block" style="max-width:220px" title="<%= e.notes %>"><%= e.notes %></small><% } %></td>
+              <td class="text-xs muted"><%= e.category || '—' %></td>
+              <td class="whitespace-nowrap font-bold mono"><%= faNum(e.amount) %></td>
+              <td class="whitespace-nowrap">
+                <div class="row-actions">
+                  <a href="/expenses/<%= encodeURIComponent(e.id) %>/edit" class="btn-xs"><%- icon('pencil', 'ico-sm') %>ویرایش</a>
+                  <form action="/expenses/<%= encodeURIComponent(e.id) %>?_method=DELETE" method="POST" data-confirm="هزینه «<%= e.title %>» (<%= faMoney(e.amount) %>) حذف شود؟">
+                    <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
+                    <button type="submit" class="btn-xs-danger" aria-label="حذف <%= e.title %>"><%- icon('trash-2', 'ico-sm') %>حذف</button>
+                  </form>
+                </div>
+              </td>
+            </tr>
+          <% }) %>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="card" aria-labelledby="exp-cat-title">
+    <h2 class="card-title mb-3" id="exp-cat-title"><%- icon('chart-pie') %>به تفکیک دسته</h2>
+    <% if (!byCategory.length) { %>
+      <p class="text-xs faint">داده‌ای وجود ندارد.</p>
+    <% } else { %>
+      <ul class="space-y-2.5">
+        <% byCategory.forEach(c => { const pct = total ? Math.round(c.amount / total * 100) : 0; %>
+          <li>
+            <div class="flex justify-between gap-2 text-xs"><span class="font-semibold"><%= c.name %></span><span class="mono"><%= faNum(c.amount) %> <span class="faint">(<%= faNum(pct) %>٪)</span></span></div>
+            <div class="progress progress-red mt-1"><span style="width:<%= pct %>%"></span></div>
+          </li>
+        <% }) %>
+      </ul>
+    <% } %>
+    <a href="/reports/profit?y=<%= period.jy %>" class="btn-ghost w-full mt-4 !text-xs"><%- icon('chart-no-axes-combined', 'ico-sm') %>گزارش سود و زیان سال <%= faDigits(String(period.jy)) %></a>
+  </section>
+</div>
+<%- include('../partials/footer') %>

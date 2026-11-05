@@ -12,9 +12,17 @@
       { href: '/invoices/new', label: 'صدور فاکتور جدید', icon: 'receipt-text', keywords: 'صدور فاکتور جدید فروش', active: currentPath === '/invoices/new' },
       { href: '/invoices', label: 'فاکتورها', icon: 'scroll-text', keywords: 'فاکتورها لیست صورتحساب', active: currentPath.startsWith('/invoices') && currentPath !== '/invoices/new' }
     ] },
+    { title: 'مالی', links: [
+      { href: '/installments', label: 'اقساط و مطالبات', icon: 'hand-coins', keywords: 'اقساط مطالبات بدهی نسیه مانده پیامک', active: currentPath.startsWith('/installments'), badge: navBadges.pendingClaims, badgeLabel: 'واریز در انتظار تأیید' },
+      { href: '/expenses', label: 'هزینه‌ها', icon: 'wallet-cards', keywords: 'هزینه خرج اجاره حقوق قبض', active: currentPath.startsWith('/expenses') },
+      { href: '/reports/profit', label: 'سود و زیان', icon: 'chart-no-axes-combined', keywords: 'سود زیان گزارش ماهانه', active: currentPath.startsWith('/reports') }
+    ] },
     { title: 'انبار و مشتریان', links: [
       { href: '/products', label: 'کالاها و موجودی', icon: 'package', keywords: 'کالاها موجودی انبار محصول', active: currentPath.startsWith('/products') },
       { href: '/customers', label: 'مشتریان', icon: 'users', keywords: 'مشتریان خریدار', active: currentPath.startsWith('/customers') }
+    ] },
+    { title: 'سیستم', links: [
+      { href: '/settings', label: 'تنظیمات', icon: 'settings', keywords: 'تنظیمات فروشگاه کارت پیامک فاکتور', active: currentPath.startsWith('/settings') }
     ] }
   ];
 %>
@@ -40,7 +48,7 @@
         <div class="nav-group">
           <div class="nav-sec"><%= sec.title %></div>
           <% sec.links.forEach(l => { %>
-            <a href="<%= l.href %>" data-nav="<%= l.keywords %>" class="navlink<%= l.active ? ' active' : '' %>"<% if (l.active) { %> aria-current="page"<% } %>><%- icon(l.icon) %><%= l.label %></a>
+            <a href="<%= l.href %>" data-nav="<%= l.keywords %>" class="navlink<%= l.active ? ' active' : '' %>"<% if (l.active) { %> aria-current="page"<% } %>><%- icon(l.icon) %><span class="flex-1"><%= l.label %></span><% if (l.badge) { %><span class="nav-badge" title="<%= l.badgeLabel %>"><span class="sr-only"><%= l.badgeLabel %>: </span><%= faNum(l.badge) %></span><% } %></a>
           <% }) %>
         </div>
       <% }) %>

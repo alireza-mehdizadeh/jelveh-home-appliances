@@ -15,6 +15,7 @@ const { csrf } = require('./middleware/csrf');
 const { locals } = require('./middleware/locals');
 const { requireAuth } = require('./middleware/auth');
 const { notFound, errorHandler } = require('./middleware/errors');
+const settings = require('./services/settings');
 
 const ROOT = path.join(__dirname, '..');
 const PUBLIC_DIR = path.join(ROOT, 'public');
@@ -95,11 +96,29 @@ function createApp({ sessionStore } = {}) {
   app.use(locals());
   app.use(noStore);
 
+  // اطلاعات فروشگاه از تنظیمات قابل ویرایش + شمارنده واریزهای در انتظار تأیید برای منو
+  app.use(async (req, res, next) => {
+    res.locals.store = settings.store();
+    res.locals.settings = settings.get();
+    res.locals.navBadges = { pendingClaims: 0 };
+    if (req.session.user && req.method === 'GET' && !req.path.startsWith('/api/')) {
+      try { res.locals.navBadges.pendingClaims = await db.payments.pendingCount(); } catch { /* نمایش منو مهم‌تر است */ }
+    }
+    next();
+  });
+
+  // لینک عمومی پرداخت اقساط (بدون ورود)
+  app.use('/p', require('./routes/pay'));
+
   app.use(require('./routes/auth'));
   app.use('/api', requireAuth, require('./routes/api'));
   app.use('/products', requireAuth, require('./routes/products'));
   app.use('/customers', requireAuth, require('./routes/customers'));
   app.use('/invoices', requireAuth, require('./routes/invoices'));
+  app.use('/installments', requireAuth, require('./routes/installments'));
+  app.use('/expenses', requireAuth, require('./routes/expenses'));
+  app.use('/reports', requireAuth, require('./routes/reports'));
+  app.use('/settings', requireAuth, require('./routes/settings'));
   app.get('/', requireAuth, require('./routes/dashboard'));
 
   app.use(notFound);

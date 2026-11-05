@@ -1,38 +1,44 @@
 <%- include('partials/header') %>
 
+<%
+  const unit = period.granularity === 'month' ? 'ماهانه' : 'روزانه';
+  const pl = period.label;
+%>
 <h1 class="sr-only">داشبورد</h1>
 
-<section aria-label="آمار کلی" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3 mb-3">
+<%- include('partials/period-filter', { action: '/', allowRecent: true }) %>
+
+<section aria-label="آمار بازه" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3 mb-3">
   <div class="card stat">
     <span class="stat-ico"><%- icon('wallet') %></span>
     <div class="min-w-0">
-      <div class="stat-lbl">جمع کل فروش (تومان)</div>
-      <div class="stat-num" style="color:var(--green)"><%= faNum(stats.totalSales) %></div>
-      <div class="stat-sub">از <%= faNum(stats.invoices) %> فاکتور · تخفیف‌ها <%= faNum(stats.totalDiscount) %> ت</div>
+      <div class="stat-lbl">فروش <%= pl %> (تومان)</div>
+      <div class="stat-num" style="color:var(--green)"><%= faNum(totals.sales) %></div>
+      <div class="stat-sub"><%= faNum(totals.count) %> فاکتور · تخفیف <%= faNum(totals.discount) %> ت · امروز <%= faNum(stats.todaySales) %> ت</div>
     </div>
   </div>
-  <div class="card stat">
-    <span class="stat-ico"><%- icon('calendar-check') %></span>
+  <a href="/reports/profit<%= period.jy ? '?y=' + period.jy : '' %>" class="card stat stat-link">
+    <span class="stat-ico"><%- icon(totals.netProfit < 0 ? 'trending-down' : 'trending-up') %></span>
     <div class="min-w-0">
-      <div class="stat-lbl">فروش امروز (تومان)</div>
-      <div class="stat-num"><%= faNum(stats.todaySales) %></div>
-      <div class="stat-sub"><%= faNum(stats.todayCount) %> فاکتور · ۳۰ روز اخیر: <%= faNum(stats.monthSales) %> ت</div>
+      <div class="stat-lbl">سود خالص <%= pl %> (تومان)</div>
+      <div class="stat-num" style="color:<%= totals.netProfit < 0 ? 'var(--red)' : 'var(--txt)' %>"><%= faNum(totals.netProfit) %></div>
+      <div class="stat-sub">سود ناخالص <%= faNum(totals.grossProfit) %> ت · هزینه‌ها <%= faNum(totals.expenses) %> ت</div>
     </div>
-  </div>
+  </a>
+  <a href="/installments" class="card stat stat-link">
+    <span class="stat-ico"><%- icon('hand-coins') %></span>
+    <div class="min-w-0">
+      <div class="stat-lbl">مانده اقساط (تومان)</div>
+      <div class="stat-num" style="color:var(--amber)"><%= faNum(receivables.outstanding) %></div>
+      <div class="stat-sub"><%= faNum(receivables.openCount) %> حساب باز<% if (receivables.pendingCount) { %> · <span class="text-warn"><%= faNum(receivables.pendingCount) %> واریز در انتظار تأیید</span><% } %></div>
+    </div>
+  </a>
   <div class="card stat">
     <span class="stat-ico"><%- icon('package') %></span>
     <div class="min-w-0">
-      <div class="stat-lbl">کالاها</div>
-      <div class="stat-num"><%= faNum(stats.products) %> <small>قلم</small></div>
+      <div class="stat-lbl">کالاها و مشتریان</div>
+      <div class="stat-num"><%= faNum(stats.products) %> <small>کالا</small> · <%= faNum(stats.customers) %> <small>مشتری</small></div>
       <div class="stat-sub">موجودی <%= faNum(stats.totalStock) %> عدد · ارزش فروش <%= faNum(stats.stockValue) %> ت</div>
-    </div>
-  </div>
-  <div class="card stat">
-    <span class="stat-ico"><%- icon('users') %></span>
-    <div class="min-w-0">
-      <div class="stat-lbl">مشتریان</div>
-      <div class="stat-num"><%= faNum(stats.customers) %> <small>نفر</small></div>
-      <div class="stat-sub"><a href="/customers" class="link">مشاهده لیست مشتریان</a></div>
     </div>
   </div>
 </section>
@@ -45,27 +51,27 @@
 
 <div class="grid grid-cols-1 lg:grid-cols-3 gap-3 mb-3">
   <section class="card lg:col-span-2" aria-labelledby="ch-sales-title">
-    <h2 class="card-title" id="ch-sales-title"><%- icon('trending-up') %>نمودار فروش روزانه</h2>
-    <p class="card-sub">جمع مبلغ فاکتورها در ۳۰ روز اخیر (تومان)</p>
-    <div class="chart-box tall mt-3"><canvas id="chSales" role="img" aria-label="نمودار خطی فروش روزانه ۳۰ روز اخیر"></canvas></div>
+    <h2 class="card-title" id="ch-sales-title"><%- icon('trending-up') %>نمودار فروش <%= unit %></h2>
+    <p class="card-sub">جمع مبلغ فاکتورها — <%= pl %> (تومان)</p>
+    <div class="chart-box tall mt-3"><canvas id="chSales" role="img" aria-label="نمودار فروش <%= unit %> <%= pl %>"></canvas></div>
   </section>
   <section class="card" aria-labelledby="ch-count-title">
-    <h2 class="card-title" id="ch-count-title"><%- icon('chart-column') %>فاکتورهای روزانه</h2>
-    <p class="card-sub">تعداد فاکتور ثبت‌شده در ۳۰ روز اخیر</p>
-    <div class="chart-box tall mt-3"><canvas id="chCounts" role="img" aria-label="نمودار ستونی تعداد فاکتور روزانه"></canvas></div>
+    <h2 class="card-title" id="ch-count-title"><%- icon('chart-column') %>تعداد فاکتور <%= unit %></h2>
+    <p class="card-sub">فاکتورهای ثبت‌شده — <%= pl %></p>
+    <div class="chart-box tall mt-3"><canvas id="chCounts" role="img" aria-label="نمودار تعداد فاکتور <%= unit %> <%= pl %>"></canvas></div>
   </section>
 </div>
 
 <div class="grid grid-cols-1 lg:grid-cols-3 gap-3 mb-3">
   <section class="card" aria-labelledby="ch-top-title">
     <h2 class="card-title" id="ch-top-title"><%- icon('shopping-cart') %>پرفروش‌ترین کالاها</h2>
-    <p class="card-sub">بر اساس تعداد فروش در ۳۰ روز اخیر</p>
-    <div class="chart-box mt-3" data-empty-text="در ۳۰ روز اخیر فروشی ثبت نشده است."><canvas id="chTop" role="img" aria-label="نمودار پرفروش‌ترین کالاها"></canvas></div>
+    <p class="card-sub">بر اساس تعداد فروش — <%= pl %></p>
+    <div class="chart-box mt-3" data-empty-text="در این بازه فروشی ثبت نشده است."><canvas id="chTop" role="img" aria-label="نمودار پرفروش‌ترین کالاها"></canvas></div>
   </section>
   <section class="card" aria-labelledby="ch-share-title">
     <h2 class="card-title" id="ch-share-title"><%- icon('chart-pie') %>سهم کالاها از فروش</h2>
-    <p class="card-sub">سهم مبلغی پرفروش‌ترین کالاها (۳۰ روز اخیر)</p>
-    <div class="chart-box mt-3" data-empty-text="در ۳۰ روز اخیر فروشی ثبت نشده است."><canvas id="chShare" role="img" aria-label="نمودار سهم فروش کالاها"></canvas></div>
+    <p class="card-sub">سهم مبلغی پرفروش‌ترین کالاها — <%= pl %></p>
+    <div class="chart-box mt-3" data-empty-text="در این بازه فروشی ثبت نشده است."><canvas id="chShare" role="img" aria-label="نمودار سهم فروش کالاها"></canvas></div>
   </section>
   <section class="card" aria-labelledby="ch-stock-title">
     <h2 class="card-title" id="ch-stock-title"><%- icon('warehouse') %>وضعیت موجودی انبار</h2>

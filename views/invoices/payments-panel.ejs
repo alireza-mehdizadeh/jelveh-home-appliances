@@ -1,0 +1,178 @@
+<%
+  const pInvalid = k => paymentErrors[k] ? `aria-invalid="true" aria-describedby="pay-${k}-error"` : '';
+  const pct = balance.total ? Math.min(100, Math.round(balance.paid / balance.total * 100)) : 100;
+  const pending = payments.filter(p => p.status === 'pending');
+  const history = payments.filter(p => p.status !== 'pending');
+  const base = '/invoices/' + encodeURIComponent(invoice.id);
+  const kindLabel = { reminder: 'یادآوری', receipt: 'رسید پرداخت', test: 'آزمایشی' };
+  const statusLabel = { sent: 'ارسال شد', logged: 'آزمایشی (ارسال نشد)', failed: 'ناموفق' };
+%>
+<section id="payments" class="no-print mt-3 grid grid-cols-1 lg:grid-cols-3 gap-3 items-start" aria-labelledby="payments-title" tabindex="-1">
+  <div class="lg:col-span-2 space-y-3">
+    <div class="card">
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+        <h2 class="card-title" id="payments-title"><%- icon('hand-coins') %>اقساط و پرداخت‌ها</h2>
+        <span class="badge <%= balance.remaining > 0 ? 'badge-amber' : 'badge-green' %>"><span class="dot"></span><%= balance.remaining > 0 ? 'حساب باز' : 'تسویه‌شده' %></span>
+      </div>
+      <dl class="balance-grid">
+        <div><dt>جمع فاکتور</dt><dd><%= faNum(balance.total) %></dd></div>
+        <div><dt>پرداخت‌شده</dt><dd style="color:var(--green)"><%= faNum(balance.paid) %></dd></div>
+        <div><dt>مانده</dt><dd style="color:<%= balance.remaining > 0 ? 'var(--amber)' : 'var(--green)' %>"><%= faNum(balance.remaining) %></dd></div>
+      </dl>
+      <div class="progress progress-lg mt-3" role="img" aria-label="<%= faNum(pct) %> درصد پرداخت شده"><span style="width:<%= pct %>%"></span></div>
+      <p class="text-[11px] faint mt-1"><%= faNum(pct) %>٪ پرداخت شده — مبالغ به تومان</p>
+
+      <% if (pending.length) { %>
+        <h3 class="section-label mt-5">واریزهای اعلام‌شده توسط مشتری (در انتظار تأیید)</h3>
+        <ul class="space-y-2">
+          <% pending.forEach(p => { %>
+            <li class="pending-claim">
+              <div class="min-w-0">
+                <b class="mono"><%= faMoney(p.amount) %></b>
+                <div class="text-xs muted mt-0.5">کد پیگیری: <bdi class="mono"><%= p.reference || '—' %></bdi> · تاریخ واریز: <%= faDateOnly(p.paidAt) %><% if (p.note) { %> · <%= p.note %><% } %></div>
+              </div>
+              <div class="flex flex-wrap gap-1.5">
+                <form action="<%= base %>/payments/<%= encodeURIComponent(p.id) %>/confirm" method="POST" class="flex items-center gap-1.5">
+                  <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
+                  <label class="flex items-center gap-1 text-[11px] muted"><input type="checkbox" class="chk" name="sendReceipt" value="1" checked />پیامک رسید</label>
+                  <button type="submit" class="btn-xs-primary"><%- icon('badge-check', 'ico-sm') %>تأیید</button>
+                </form>
+                <form action="<%= base %>/payments/<%= encodeURIComponent(p.id) %>/reject" method="POST" data-confirm="واریز <%= faMoney(p.amount) %> با کد پیگیری <%= p.reference %> رد شود؟" data-confirm-ok="رد واریز">
+                  <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
+                  <button type="submit" class="btn-xs-danger"><%- icon('ban', 'ico-sm') %>رد</button>
+                </form>
+              </div>
+            </li>
+          <% }) %>
+        </ul>
+      <% } %>
+
+      <h3 class="section-label mt-5">سابقه پرداخت‌ها</h3>
+      <% if (!history.length) { %>
+        <div class="empty !py-5">هنوز پرداختی ثبت نشده است.</div>
+      <% } else { %>
+        <div class="table-wrap">
+          <table class="table !min-w-[520px]">
+            <thead><tr><th scope="col">تاریخ</th><th scope="col">مبلغ</th><th scope="col">روش</th><th scope="col">توضیح</th><th scope="col"><span class="sr-only">عملیات</span></th></tr></thead>
+            <tbody>
+              <% history.forEach(p => { %>
+                <tr class="<%= p.status === 'rejected' ? 'is-muted' : '' %>">
+                  <td class="whitespace-nowrap text-xs"><%= faDateOnly(p.paidAt) %></td>
+                  <td class="whitespace-nowrap font-bold mono"<%- p.status === 'rejected' ? '' : ' style="color:var(--green)"' %>><%= faNum(p.amount) %><% if (p.status === 'rejected') { %> <span class="badge badge-red !text-[10px]">رد شده</span><% } %></td>
+                  <td class="whitespace-nowrap text-xs"><%= p.method %><% if (p.source === 'link') { %> <span class="badge !text-[10px]">لینک پرداخت</span><% } %></td>
+                  <td class="text-xs muted"><%= [p.reference && ('پیگیری: ' + p.reference), p.note].filter(Boolean).join(' — ') || '—' %></td>
+                  <td>
+                    <form action="<%= base %>/payments/<%= encodeURIComponent(p.id) %>?_method=DELETE" method="POST" data-confirm="پرداخت <%= faMoney(p.amount) %> مورخ <%= faDateOnly(p.paidAt) %> حذف شود؟ مانده حساب دوباره افزایش می‌یابد.">
+                      <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
+                      <button type="submit" class="btn-xs-danger" aria-label="حذف پرداخت <%= faNum(p.amount) %>"><%- icon('trash-2', 'ico-sm') %></button>
+                    </form>
+                  </td>
+                </tr>
+              <% }) %>
+            </tbody>
+          </table>
+        </div>
+      <% } %>
+    </div>
+
+    <% if (balance.remaining > 0) { %>
+    <form action="<%= base %>/payments" method="POST" class="card" aria-labelledby="add-pay-title" novalidate>
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
+      <h2 class="card-title mb-3" id="add-pay-title"><%- icon('circle-dollar-sign') %>ثبت پرداخت جدید</h2>
+      <% if (Object.keys(paymentErrors).length) { %>
+        <div class="alert alert-error mb-3" role="alert"><%- icon('circle-alert') %><span>پرداخت ثبت نشد؛ موارد مشخص‌شده را اصلاح کنید.</span></div>
+      <% } %>
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div>
+          <label class="label" for="pay-amount">مبلغ (تومان) <span class="req" aria-hidden="true">*</span></label>
+          <input id="pay-amount" name="amount" class="input mono" dir="ltr" inputmode="numeric" data-money value="<%= paymentInput.amount %>" <%- pInvalid('amount') %> <%= Object.keys(paymentErrors).length ? 'autofocus' : '' %> />
+          <%- include('../partials/field-error', { id: 'pay-amount', message: paymentErrors.amount }) %>
+          <button type="button" class="link text-[11px] mt-1" data-fill="#pay-amount" data-value="<%= balance.remaining %>">کل مانده (<%= faNum(balance.remaining) %>)</button>
+        </div>
+        <div>
+          <label class="label" for="pay-method">روش پرداخت</label>
+          <select id="pay-method" name="method" class="input">
+            <% payChannels.forEach(m => { %><option<%= paymentInput.method === m ? ' selected' : '' %>><%= m %></option><% }) %>
+          </select>
+        </div>
+        <div>
+          <label class="label" for="pay-date">تاریخ پرداخت</label>
+          <input id="pay-date" name="paidAt" class="input mono" dir="ltr" value="<%= paymentInput.paidAt %>" placeholder="۱۴۰۵/۰۸/۱۴" <%- pInvalid('paidAt') %> />
+          <%- include('../partials/field-error', { id: 'pay-paidAt', message: paymentErrors.paidAt }) %>
+        </div>
+        <div>
+          <label class="label" for="pay-ref">شماره پیگیری / چک</label>
+          <input id="pay-ref" name="reference" class="input mono" dir="ltr" value="<%= paymentInput.reference %>" maxlength="100" />
+        </div>
+        <div class="sm:col-span-2">
+          <label class="label" for="pay-note">توضیح</label>
+          <input id="pay-note" name="note" class="input" value="<%= paymentInput.note %>" maxlength="500" />
+        </div>
+      </div>
+      <div class="flex flex-wrap items-center justify-between gap-3 mt-4">
+        <label class="flex items-center gap-2 text-xs font-semibold cursor-pointer"><input type="checkbox" class="chk" name="sendReceipt" value="1"<%= paymentInput.sendReceipt ? ' checked' : '' %> />ارسال پیامک رسید به <bdi class="mono"><%= invoice.customer.phone %></bdi></label>
+        <button type="submit" class="btn-primary"><%- icon('check') %>ثبت پرداخت</button>
+      </div>
+    </form>
+    <% } %>
+  </div>
+
+  <div class="space-y-3">
+    <% if (balance.remaining > 0) { %>
+    <div class="card space-y-3">
+      <h2 class="card-title"><%- icon('link') %>لینک پرداخت (کارت به کارت)</h2>
+      <% if (!settings.cardNumber) { %>
+        <div class="alert alert-warn"><%- icon('triangle-alert') %><span>شماره کارت در <a href="/settings" class="underline font-bold">تنظیمات</a> ثبت نشده است.</span></div>
+      <% } %>
+      <% if (payLink) { %>
+        <div class="copy-field">
+          <input class="input mono text-xs" dir="ltr" value="<%= payLink %>" readonly id="payLink" aria-label="لینک پرداخت" />
+          <button type="button" class="btn-secondary !px-3" data-copy="#payLink" aria-label="کپی لینک"><%- icon('copy', 'ico-sm') %></button>
+        </div>
+        <div class="flex flex-wrap gap-1.5">
+          <a href="<%= payLink %>" target="_blank" rel="noopener" class="btn-xs"><%- icon('external-link', 'ico-sm') %>مشاهده صفحه مشتری</a>
+          <form action="<%= base %>/pay-link" method="POST" data-confirm="لینک جدید ساخته شود؟ لینک قبلی که برای مشتری فرستاده‌اید دیگر کار نخواهد کرد." data-confirm-ok="ساخت لینک جدید">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
+            <input type="hidden" name="regenerate" value="1" />
+            <button type="submit" class="btn-xs"><%- icon('refresh-cw', 'ico-sm') %>لینک جدید</button>
+          </form>
+        </div>
+      <% } else { %>
+        <p class="text-xs muted">مشتری با این لینک مانده حساب و شماره کارت را می‌بیند و پس از واریز، شماره پیگیری را اعلام می‌کند تا شما تأیید کنید.</p>
+        <form action="<%= base %>/pay-link" method="POST">
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
+          <button type="submit" class="btn-secondary w-full"><%- icon('link', 'ico-sm') %>ساخت لینک پرداخت</button>
+        </form>
+      <% } %>
+      <% if (urlWarning) { %><p class="hint text-warn"><%- icon('triangle-alert', 'ico-sm') %><span><%= urlWarning %></span></p><% } %>
+    </div>
+
+    <div class="card space-y-3">
+      <h2 class="card-title"><%- icon('message-square-text') %>پیامک یادآوری</h2>
+      <p class="text-xs muted">مانده حساب و لینک پرداخت برای <bdi class="mono"><%= invoice.customer.phone %></bdi> پیامک می‌شود.<% if (!smsStatus.live) { %> <span class="text-warn">(حالت آزمایشی: ارسال نمی‌شود)</span><% } %></p>
+      <form action="<%= base %>/remind" method="POST" data-confirm="پیامک یادآوری مانده <%= faMoney(balance.remaining) %> برای <%= invoice.customer.name %> ارسال شود؟" data-confirm-ok="ارسال پیامک">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
+        <button type="submit" class="btn-secondary w-full"><%- icon('send', 'ico-sm') %>ارسال یادآوری</button>
+      </form>
+    </div>
+    <% } %>
+
+    <div class="card">
+      <h2 class="card-title mb-2"><%- icon('clock') %>پیامک‌های ارسالی</h2>
+      <% if (!smsHistory.length) { %>
+        <p class="text-xs faint">پیامکی برای این فاکتور ثبت نشده است.</p>
+      <% } else { %>
+        <ul class="sms-history">
+          <% smsHistory.forEach(h => { %>
+            <li>
+              <span class="badge !text-[10px] <%= h.status === 'sent' ? 'badge-green' : h.status === 'failed' ? 'badge-red' : '' %>"><%= statusLabel[h.status] || h.status %></span>
+              <span class="text-xs"><%= kindLabel[h.kind] || h.kind %></span>
+              <span class="text-[11px] faint mr-auto"><%= faDate(h.createdAt) %></span>
+              <% if (h.error) { %><div class="text-[11px] text-warn w-full"><%= h.error %></div><% } %>
+            </li>
+          <% }) %>
+        </ul>
+      <% } %>
+    </div>
+  </div>
+</section>

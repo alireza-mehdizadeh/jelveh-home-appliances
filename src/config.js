@@ -56,6 +56,12 @@ if (!admin.username || (!admin.password && !admin.passwordHash)) {
 } else if (!admin.passwordHash && admin.password === 'change-me') {
   (isProd ? errors : warnings).push('رمز پیش‌فرض change-me را عوض کنید.');
 }
+if (process.env.SMS_DRIVER === 'smsir' && !process.env.SMSIR_API_KEY) {
+  errors.push('SMS_DRIVER=smsir است ولی SMSIR_API_KEY تنظیم نشده است.');
+}
+if (process.env.SMSIR_API_KEY && !process.env.SMSIR_LINE_NUMBER && !(process.env.SMSIR_REMINDER_TEMPLATE_ID && process.env.SMSIR_RECEIPT_TEMPLATE_ID)) {
+  warnings.push('برای ارسال پیامک SMS.ir یا SMSIR_LINE_NUMBER (متن آزاد) یا شناسه هر دو قالب (SMSIR_*_TEMPLATE_ID) را تنظیم کنید.');
+}
 if (isProd && admin.password && !admin.passwordHash) {
   warnings.push('برای امنیت بیشتر به‌جای ADMIN_PASSWORD از ADMIN_PASSWORD_HASH استفاده کنید (npm run hash-password).');
 }
@@ -89,6 +95,17 @@ const config = Object.freeze({
     connectionLimit: int(process.env.DB_POOL_SIZE, 10)
   }),
   lowStockThreshold: int(process.env.LOW_STOCK_THRESHOLD, 5),
+  // آدرس عمومی برنامه برای ساخت لینک پرداخت در پیامک (مثل https://shop.example.ir)
+  publicUrl: (process.env.PUBLIC_URL || '').trim().replace(/\/+$/, ''),
+  sms: Object.freeze({
+    // smsir = ارسال واقعی | log = فقط ثبت در لاگ (پیش‌فرض تا وقتی کلید API تنظیم نشده)
+    driver: process.env.SMS_DRIVER || (process.env.SMSIR_API_KEY ? 'smsir' : 'log'),
+    apiKey: process.env.SMSIR_API_KEY || '',
+    lineNumber: process.env.SMSIR_LINE_NUMBER || '',
+    reminderTemplateId: process.env.SMSIR_REMINDER_TEMPLATE_ID || '',
+    receiptTemplateId: process.env.SMSIR_RECEIPT_TEMPLATE_ID || '',
+    baseUrl: 'https://api.sms.ir/v1'
+  }),
   pageSize: 25,
   errors: Object.freeze(errors),
   warnings: Object.freeze(warnings)

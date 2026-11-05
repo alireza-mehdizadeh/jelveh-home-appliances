@@ -11,6 +11,8 @@ process.env.DB_NAME = process.env.TEST_DB_NAME || 'jelveh_autotest';
 process.env.ADMIN_USERNAME = 'tester';
 process.env.ADMIN_PASSWORD = 'test-pass-123';
 process.env.SESSION_SECRET = 'x'.repeat(48);
+process.env.SMS_DRIVER = 'log';
+process.env.PUBLIC_URL = 'https://shop.example.ir';
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -70,8 +72,10 @@ test.before(async () => {
     console.warn(`⚠️  MySQL در دسترس نیست؛ تست‌های یکپارچه رد شدند (${err.message})`);
     return;
   }
-  for (const t of ['invoice_items', 'invoices', 'products', 'customers', 'sessions']) await db.pool.query(`DELETE FROM ${t}`);
+  for (const t of ['payments', 'invoice_items', 'invoices', 'products', 'customers', 'expenses', 'sms_log', 'sessions']) await db.pool.query(`DELETE FROM ${t}`);
   await db.pool.query("UPDATE settings SET v = '1000' WHERE k = 'invoiceNo'");
+  await db.pool.query("DELETE FROM settings WHERE k LIKE 's.%'");
+  await require('../src/services/settings').load();
   server = createApp().listen(0);
   await new Promise(r => server.once('listening', r));
   base = `http://127.0.0.1:${server.address().port}`;
@@ -244,4 +248,155 @@ it('صفحات اصلی بدون خطا رندر می‌شوند و 404 درست
   const api = await c.req('GET', '/api/customers/search?phone=0912');
   assert.equal(api.status, 200);
   assert.ok(Array.isArray(JSON.parse(api.text_).matches));
+});
+
+
+// ---------------- v2: اقساط، لینک پرداخت، پیامک، هزینه، سود و زیان، تنظیمات ----------------
+const jalali = require('../src/lib/jalali');
+
+async function creditInvoice(c, { stock = 10, qty = 1, prepayment = '' } = {}) {
+  const product = await db.products.create({ name: 'کالای اقساطی ' + Math.random(), stock, supplier: '', purchasePrice: 600, salePrice: 1000 });
+  const customer = await db.customers.create({ name: 'مشتری اقساطی', phone: '0912' + String(Math.floor(Math.random() * 1e7)).padStart(7, '0') });
+  const requestId = 'credit-' + Math.random().toString(36).slice(2) + 'xxxxxxxx';
+  const res = await c.post('/invoices', {
+    customerMode: 'existing', customerId: customer.id, payment: 'غیرنقدی', prepayment, prepaymentMethod: 'نقدی',
+    requestId, items: JSON.stringify([{ productId: product.id, qty }])
+  });
+  assert.equal(res.status, 302, res.text_.slice(0, 300));
+  const [[inv]] = await db.pool.query('SELECT id FROM invoices WHERE request_id = ?', [requestId]);
+  return { id: inv.id, product, customer };
+}
+
+it('اقساط: پیش‌پرداخت هنگام صدور، ثبت قسط و جلوگیری از بیش‌پرداخت', async () => {
+  const c = await new Client().login();
+  const { id } = await creditInvoice(c, { qty: 3, prepayment: '۱٬۰۰۰' });
+  let bal = await db.payments.balance(id);
+  assert.deepEqual([bal.total, bal.paid, bal.remaining], [3000, 1000, 2000]);
+
+  const over = await c.post(`/invoices/${id}/payments`, { amount: '2500', method: 'نقدی' });
+  assert.equal(over.status, 422);
+  assert.match(over.text_, /بیشتر است/);
+
+  const ok = await c.post(`/invoices/${id}/payments`, { amount: '۲٬۰۰۰', method: 'کارت به کارت', paidAt: jalali.formatDate(new Date()), sendReceipt: '1' });
+  assert.equal(ok.status, 302);
+  bal = await db.payments.balance(id);
+  assert.equal(bal.remaining, 0);
+  const [[log]] = await db.pool.query("SELECT status, message FROM sms_log WHERE invoice_id = ? AND kind = 'receipt'", [id]);
+  assert.equal(log.status, 'logged');
+  assert.match(log.message, /۲٬۰۰۰/);
+});
+
+it('اقساط: پیش‌پرداخت بیشتر از جمع فاکتور رد می‌شود', async () => {
+  const c = await new Client().login();
+  const product = await db.products.create({ name: 'کالا پیش‌پرداخت', stock: 5, supplier: '', purchasePrice: 0, salePrice: 1000 });
+  const customer = await db.customers.create({ name: 'م', phone: '09390000001' });
+  const res = await c.post('/invoices', {
+    customerMode: 'existing', customerId: customer.id, payment: 'غیرنقدی', prepayment: '5000', requestId: 'prepay-too-much-000001',
+    items: JSON.stringify([{ productId: product.id, qty: 1 }])
+  });
+  assert.equal(res.status, 422);
+  assert.equal(await stockOf(product.id), 5);
+});
+
+it('اقساط: فاکتور نقدی حساب اقساطی ندارد', async () => {
+  const c = await new Client().login();
+  const { product, customer } = await fixtures(5);
+  const inv = await db.invoices.create({ customer: { id: customer.id }, lines: [{ productId: product.id, qty: 1, fee: 0 }] });
+  const res = await c.post(`/invoices/${inv.id}/payments`, { amount: '100' });
+  assert.equal(res.status, 302);
+  const [rows] = await db.pool.query('SELECT * FROM payments WHERE invoice_id = ?', [inv.id]);
+  assert.equal(rows.length, 0);
+});
+
+it('لینک پرداخت: صفحه عمومی، اعلام واریز مشتری، تأیید مدیر', async () => {
+  const admin = await new Client().login();
+  const { id, customer } = await creditInvoice(admin, { qty: 2 });
+  assert.equal((await admin.post(`/invoices/${id}/pay-link`, {})).status, 302);
+  const token = (await db.payments.balance(id)).payToken;
+  assert.match(token, /^[A-Za-z0-9_-]{12}$/);
+
+  const guest = new Client();
+  // بدون شماره کارت، فرم اعلام واریز نمایش داده نمی‌شود
+  const noCard = await guest.req('GET', `/p/${token}`);
+  assert.match(noCard.text_, /اطلاعات پرداخت در دسترس نیست/);
+  await require('../src/services/settings').save({ cardNumber: '6037990000000006', cardHolder: 'تست' });
+
+  const page = await guest.req('GET', `/p/${token}`);
+  assert.equal(page.status, 200);
+  assert.match(page.text_, /6037 9900 0000 0006/);
+  assert.ok(!page.text_.includes(customer.phone), 'شماره مشتری در صفحه عمومی نمایش داده نمی‌شود');
+  assert.equal((await guest.req('GET', '/p/not-a-real-token')).status, 404);
+
+  const csrfTok = page.text_.match(/name="_csrf" value="([^"]+)"/)[1];
+  const bad = await guest.req('POST', `/p/${token}`, { form: { _csrf: csrfTok, amount: '9999999', reference: '1' } });
+  assert.equal(bad.status, 422);
+  const claim = await guest.req('POST', `/p/${token}`, { form: { _csrf: csrfTok, amount: '۱٬۵۰۰', reference: '۸۸۸۸', cardLast4: '1234' } });
+  assert.equal(claim.status, 303);
+  let bal = await db.payments.balance(id);
+  assert.deepEqual([bal.paid, bal.pendingCount, bal.pendingAmount], [0, 1, 1500], 'تا تأیید، مانده تغییر نمی‌کند');
+
+  const [[p]] = await db.pool.query("SELECT id FROM payments WHERE invoice_id = ? AND status = 'pending'", [id]);
+  assert.equal((await admin.post(`/invoices/${id}/payments/${p.id}/confirm`, {})).status, 302);
+  bal = await db.payments.balance(id);
+  assert.deepEqual([bal.paid, bal.remaining, bal.pendingCount], [1500, 500, 0]);
+  // تأیید دوباره همان واریز ممکن نیست
+  await admin.post(`/invoices/${id}/payments/${p.id}/confirm`, {});
+  assert.equal((await db.payments.balance(id)).paid, 1500);
+
+  // لینک جدید، لینک قبلی را باطل می‌کند
+  await admin.post(`/invoices/${id}/pay-link`, { regenerate: '1' });
+  assert.equal((await guest.req('GET', `/p/${token}`)).status, 404);
+});
+
+it('پیامک یادآوری: لینک با PUBLIC_URL، و یادآوری گروهی تکراری در ۲۴ ساعت رد می‌شود', async () => {
+  const c = await new Client().login();
+  const { id } = await creditInvoice(c, { qty: 1 });
+  assert.equal((await c.post(`/invoices/${id}/remind`, {})).status, 302);
+  const [[log]] = await db.pool.query("SELECT status, message FROM sms_log WHERE invoice_id = ? AND kind = 'reminder'", [id]);
+  assert.equal(log.status, 'logged');
+  assert.match(log.message, /https:\/\/shop\.example\.ir\/p\/[A-Za-z0-9_-]{12}/);
+
+  await c.post('/installments/remind', { ids: id });
+  const [[{ n }]] = await db.pool.query("SELECT COUNT(*) AS n FROM sms_log WHERE invoice_id = ? AND kind = 'reminder'", [id]);
+  assert.equal(n, 1, 'یادآوری دوم در ۲۴ ساعت ارسال نمی‌شود');
+  const list = await c.req('GET', '/installments?status=all');
+  assert.equal(list.status, 200);
+});
+
+it('هزینه‌ها و سود و زیان: محاسبه با قیمت خرید لحظه فروش', async () => {
+  const c = await new Client().login();
+  const now = jalali.toJalali(new Date());
+  const bad = await c.post('/expenses', { title: 'اجاره', amount: '۱۰۰' });
+  assert.equal(bad.status, 422);
+  const ok = await c.post('/expenses', { title: 'اجاره تست', category: 'اجاره', amount: '۷۰', spentAt: jalali.formatDate(new Date()) });
+  assert.equal(ok.status, 302);
+
+  const before = await db.dashboard.periodSeries(require('../src/lib/period').resolvePeriod({ y: now.jy, m: now.jm }));
+  const product = await db.products.create({ name: 'کالای سود', stock: 5, supplier: '', purchasePrice: 400, salePrice: 1000 });
+  const customer = await db.customers.create({ name: 'خریدار سود', phone: '09391112233' });
+  await db.invoices.create({ customer: { id: customer.id }, lines: [{ productId: product.id, qty: 2, fee: 0 }], discount: 100 });
+  // تغییر بعدی قیمت خرید روی فاکتور قبلی اثری ندارد
+  await db.products.update(product.id, { name: product.name, stock: 3, supplier: '', purchasePrice: 999, salePrice: 1000 });
+  const after = await db.dashboard.periodSeries(require('../src/lib/period').resolvePeriod({ y: now.jy, m: now.jm }));
+  assert.equal(after.totals.sales - before.totals.sales, 1900);
+  assert.equal(after.totals.cogs - before.totals.cogs, 800);
+  assert.equal(after.totals.grossProfit - before.totals.grossProfit, 1100);
+  assert.ok(after.totals.expenses >= 70);
+
+  for (const url of [`/reports/profit?y=${now.jy}`, `/expenses?y=${now.jy}&m=${now.jm}`, `/?y=${now.jy}&m=${now.jm}`, `/?y=${now.jy}`, '/settings']) {
+    assert.equal((await c.req('GET', url)).status, 200, url);
+  }
+});
+
+it('تنظیمات: اعتبارسنجی کارت و نمایش متن پایین فاکتور', async () => {
+  const c = await new Client().login();
+  const base = { storeName: 'فروشگاه تست', smsReminderText: 'یادآوری {amount}', smsReceiptText: 'رسید {amount}' };
+  const bad = await c.post('/settings', { ...base, cardNumber: '6037990000000007' });
+  assert.equal(bad.status, 422);
+  const ok = await c.post('/settings', { ...base, cardNumber: '6037-9900-0000-0006', invoiceFooter: 'گارانتی ویژه تست' });
+  assert.equal(ok.status, 302);
+  const { id } = await creditInvoice(c, { qty: 1 });
+  const page = await c.req('GET', `/invoices/${id}`);
+  assert.match(page.text_, /گارانتی ویژه تست/);
+  assert.match(page.text_, /فروشگاه تست/);
 });

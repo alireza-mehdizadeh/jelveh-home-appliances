@@ -1,6 +1,8 @@
 'use strict';
 // اعتبارسنجی فرم‌ها. خروجی هر تابع: { values, errors } — errors یک شیء {field: پیام} است.
 const { str, cleanText, cleanMultiline, parseAmount, normalizePhone, normalizeDigits } = require('./normalize');
+const jalali = require('./jalali');
+const banking = require('./banking');
 
 const LIMITS = Object.freeze({
   name: 200,
@@ -13,6 +15,8 @@ const LIMITS = Object.freeze({
 });
 
 const PAYMENT_METHODS = Object.freeze(['نقدی', 'غیرنقدی']);
+/** روش‌های دریافت وجه (پیش‌پرداخت و اقساط) */
+const PAY_CHANNELS = Object.freeze(['نقدی', 'کارت به کارت', 'کارتخوان', 'واریز بانکی', 'چک', 'سایر']);
 
 /** اعتبارسنجی کد ملی ۱۰ رقمی ایران (الگوریتم رقم کنترل). */
 function isValidNationalCode(code) {
@@ -108,4 +112,94 @@ function parseInvoiceItems(raw) {
   return { lines: [...byId.values()], error: null };
 }
 
-module.exports = { LIMITS, PAYMENT_METHODS, isValidNationalCode, validateProduct, validateCustomer, parseInvoiceItems };
+/** تاریخ شمسی اختیاری؛ خالی = امروز. تاریخ آینده مجاز نیست. */
+function dateField(raw, errors, key, { allowEmpty = true } = {}) {
+  const text = cleanText(raw);
+  if (!text) {
+    if (!allowEmpty) errors[key] = 'تاریخ را وارد کنید.';
+    return startOfToday();
+  }
+  const d = jalali.parseDate(text);
+  if (!d) { errors[key] = 'تاریخ معتبر نیست؛ مثل ۱۴۰۵/۰۸/۱۴ وارد کنید.'; return startOfToday(); }
+  if (d > new Date()) { errors[key] = 'تاریخ نمی‌تواند در آینده باشد.'; return startOfToday(); }
+  return d;
+}
+const startOfToday = () => { const n = new Date(); return new Date(n.getFullYear(), n.getMonth(), n.getDate()); };
+
+/** ثبت پرداخت قسط توسط مدیر. remaining = سقف مجاز */
+function validatePayment(body = {}, { remaining }) {
+  const errors = {};
+  const amount = moneyField(body.amount, { required: true, min: 1, label: 'مبلغ پرداخت' }, errors, 'amount');
+  if (!errors.amount && amount > remaining) errors.amount = `مبلغ از مانده حساب (${remaining.toLocaleString('fa-IR')} تومان) بیشتر است.`;
+  const method = PAY_CHANNELS.includes(body.method) ? body.method : PAY_CHANNELS[0];
+  const reference = cleanText(body.reference).slice(0, 100);
+  const note = cleanText(body.note).slice(0, 500);
+  let paidAt = dateField(body.paidAt, errors, 'paidAt');
+  // اگر تاریخ امروز است، ساعت فعلی ثبت شود تا ترتیب پرداخت‌ها درست بماند
+  if (paidAt.getTime() === startOfToday().getTime()) paidAt = new Date();
+  return { values: { amount, method, reference, note, paidAt }, errors };
+}
+
+/** اعلام واریز توسط مشتری از صفحه لینک پرداخت */
+function validateClaim(body = {}, { remaining }) {
+  const errors = {};
+  const amount = moneyField(body.amount, { required: true, min: 1, label: 'مبلغ واریزی' }, errors, 'amount');
+  if (!errors.amount && amount > remaining) errors.amount = 'مبلغ از مانده حساب بیشتر است.';
+  const reference = normalizeDigits(body.reference).slice(0, 50);
+  if (!reference) errors.reference = 'شماره پیگیری یا کد مرجع واریز را وارد کنید.';
+  const cardLast4 = normalizeDigits(body.cardLast4);
+  if (cardLast4 && !/^\d{4}$/.test(cardLast4)) errors.cardLast4 = '۴ رقم آخر کارت را وارد کنید.';
+  const payer = cleanText(body.payer).slice(0, 100);
+  const paidAt = dateField(body.paidAt, errors, 'paidAt');
+  const noteParts = [payer && `واریزکننده: ${payer}`, cardLast4 && `۴ رقم آخر کارت: ${cardLast4}`].filter(Boolean);
+  return { values: { amount, reference, paidAt, note: noteParts.join(' — ') }, errors };
+}
+
+function validateExpense(body = {}) {
+  const errors = {};
+  const title = cleanText(body.title);
+  if (!title) errors.title = 'عنوان هزینه را وارد کنید.';
+  else if (title.length > 200) errors.title = 'عنوان حداکثر ۲۰۰ کاراکتر است.';
+  const category = cleanText(body.category).slice(0, 100);
+  const amount = moneyField(body.amount, { required: true, min: 1, label: 'مبلغ' }, errors, 'amount');
+  const spentAt = dateField(body.spentAt, errors, 'spentAt', { allowEmpty: false });
+  const notes = cleanMultiline(body.notes);
+  if (notes.length > LIMITS.notes) errors.notes = `توضیحات حداکثر ${LIMITS.notes} کاراکتر است.`;
+  return { values: { title, category, amount, spentAt, notes }, errors };
+}
+
+function validateSettings(body = {}) {
+  const errors = {};
+  const v = {
+    storeName: cleanText(body.storeName),
+    storePhone: cleanText(body.storePhone),
+    storeAddress: cleanMultiline(body.storeAddress),
+    invoiceFooter: cleanMultiline(body.invoiceFooter),
+    cardNumber: banking.normalizeCard(body.cardNumber),
+    cardHolder: cleanText(body.cardHolder),
+    bankName: cleanText(body.bankName),
+    sheba: banking.normalizeSheba(body.sheba),
+    smsReminderText: cleanMultiline(body.smsReminderText),
+    smsReceiptText: cleanMultiline(body.smsReceiptText)
+  };
+  if (!v.storeName) errors.storeName = 'نام فروشگاه را وارد کنید.';
+  else if (v.storeName.length > 120) errors.storeName = 'حداکثر ۱۲۰ کاراکتر.';
+  if (v.storePhone.length > 60) errors.storePhone = 'حداکثر ۶۰ کاراکتر.';
+  if (v.storeAddress.length > 300) errors.storeAddress = 'حداکثر ۳۰۰ کاراکتر.';
+  if (v.invoiceFooter.length > 500) errors.invoiceFooter = 'حداکثر ۵۰۰ کاراکتر.';
+  if (v.cardNumber && !banking.isValidCard(v.cardNumber)) errors.cardNumber = 'شماره کارت ۱۶ رقمی معتبر نیست؛ ارقام را بررسی کنید.';
+  if (v.cardHolder.length > 100) errors.cardHolder = 'حداکثر ۱۰۰ کاراکتر.';
+  if (v.bankName.length > 60) errors.bankName = 'حداکثر ۶۰ کاراکتر.';
+  if (v.sheba && !banking.isValidSheba(v.sheba)) errors.sheba = 'شماره شبا معتبر نیست (IR و ۲۴ رقم).';
+  for (const k of ['smsReminderText', 'smsReceiptText']) {
+    if (!v[k]) errors[k] = 'متن پیامک نمی‌تواند خالی باشد.';
+    else if (v[k].length > 500) errors[k] = 'حداکثر ۵۰۰ کاراکتر.';
+  }
+  return { values: v, errors };
+}
+
+module.exports = {
+  LIMITS, PAYMENT_METHODS, PAY_CHANNELS, isValidNationalCode,
+  validateProduct, validateCustomer, parseInvoiceItems,
+  validatePayment, validateClaim, validateExpense, validateSettings
+};
