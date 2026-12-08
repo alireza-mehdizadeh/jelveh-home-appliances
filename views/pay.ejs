@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<%- include('partials/head') %>
+</head>
+<body class="login-bg min-h-screen">
+<%
+  const invalid = k => errors[k] ? `aria-invalid="true" aria-describedby="claim-${k}-error"` : '';
+  const settled = bal.remaining <= 0;
+%>
+<main class="min-h-screen flex items-start sm:items-center justify-center p-4">
+  <div class="w-full max-w-lg space-y-3 py-4">
+    <div class="card !p-6 text-center">
+      <div class="brand-badge w-12 h-12 mx-auto rounded-2xl flex items-center justify-center text-xl font-extrabold text-white mb-2" aria-hidden="true">ج</div>
+      <h1 class="font-extrabold text-lg"><%= store.name %></h1>
+      <p class="text-xs muted mt-1">پرداخت اقساط فاکتور شماره <b><%= faId(bal.number) %></b> — <%= bal.customerName %></p>
+
+      <dl class="balance-grid mt-5">
+        <div><dt>جمع فاکتور</dt><dd><%= faNum(bal.total) %></dd></div>
+        <div><dt>پرداخت‌شده</dt><dd style="color:var(--green)"><%= faNum(bal.paid) %></dd></div>
+        <div><dt>مانده</dt><dd style="color:<%= settled ? 'var(--green)' : 'var(--amber)' %>"><%= faNum(bal.remaining) %></dd></div>
+      </dl>
+      <p class="text-[11px] faint mt-2">مبالغ به تومان</p>
+    </div>
+
+    <% if (submitted) { %>
+      <div class="alert alert-ok" role="status"><%- icon('circle-check') %><span>اطلاعات واریز شما ثبت شد و پس از بررسی توسط فروشگاه در حساب شما اعمال می‌شود. سپاسگزاریم.</span></div>
+    <% } %>
+    <% if (bal.pendingCount && !submitted) { %>
+      <div class="alert alert-warn" role="status"><%- icon('hourglass') %><span><%= faNum(bal.pendingCount) %> واریز اعلام‌شده (<%= faMoney(bal.pendingAmount) %>) در انتظار تأیید فروشگاه است.</span></div>
+    <% } %>
+
+    <% if (settled) { %>
+      <div class="card text-center !p-6">
+        <div class="empty-ico mx-auto mb-3" aria-hidden="true"><%- icon('circle-check-big', 'ico-lg') %></div>
+        <h2 class="font-extrabold">حساب این فاکتور تسویه شده است</h2>
+        <p class="text-xs muted mt-1">پرداختی لازم نیست. از خرید شما متشکریم.</p>
+      </div>
+    <% } else if (!card.raw) { %>
+      <div class="card text-center !p-6">
+        <h2 class="font-extrabold">اطلاعات پرداخت در دسترس نیست</h2>
+        <p class="text-xs muted mt-2">برای پرداخت مانده حساب با فروشگاه تماس بگیرید<% if (store.phone) { %>: <bdi class="mono"><%= store.phone %></bdi><% } %>.</p>
+      </div>
+    <% } else { %>
+      <section class="card space-y-3" aria-labelledby="card-title">
+        <h2 class="card-title" id="card-title"><%- icon('credit-card') %>۱. مبلغ را کارت به کارت کنید</h2>
+        <div class="bank-card">
+          <div class="text-xs opacity-80"><%= card.bank || 'شماره کارت' %></div>
+          <div class="copy-field mt-2">
+            <input id="cardNo" class="bank-card-number" dir="ltr" value="<%= card.number %>" readonly aria-label="شماره کارت" />
+            <button type="button" class="btn-secondary !px-3" data-copy="#cardNo" data-copy-value="<%= card.raw %>" aria-label="کپی شماره کارت"><%- icon('copy', 'ico-sm') %></button>
+          </div>
+          <% if (card.holder) { %><div class="text-sm mt-2">به نام: <b><%= card.holder %></b></div><% } %>
+        </div>
+        <% if (card.sheba) { %>
+          <div>
+            <div class="label">شماره شبا (برای واریز بانکی)</div>
+            <div class="copy-field">
+              <input id="shebaNo" class="input mono text-xs" dir="ltr" value="<%= card.sheba %>" readonly aria-label="شماره شبا" />
+              <button type="button" class="btn-secondary !px-3" data-copy="#shebaNo" data-copy-value="<%= card.shebaRaw %>" aria-label="کپی شماره شبا"><%- icon('copy', 'ico-sm') %></button>
+            </div>
+          </div>
+        <% } %>
+        <p class="hint"><%- icon('info', 'ico-sm') %><span>می‌توانید کل مانده یا بخشی از آن را پرداخت کنید.</span></p>
+      </section>
+
+      <form method="POST" action="/p/<%= encodeURIComponent(bal.payToken) %>" class="card space-y-3" aria-labelledby="claim-title" novalidate>
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
+        <h2 class="card-title" id="claim-title"><%- icon('send') %>۲. اطلاعات واریز را ثبت کنید</h2>
+        <% if (errors.form) { %><div class="alert alert-error" role="alert"><%- icon('circle-alert') %><span><%= errors.form %></span></div><% } %>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="label" for="c-amount">مبلغ واریزی (تومان) <span class="req" aria-hidden="true">*</span></label>
+            <input id="c-amount" name="amount" class="input mono" dir="ltr" inputmode="numeric" data-money value="<%= input.amount %>" <%- invalid('amount') %> />
+            <%- include('partials/field-error', { id: 'claim-amount', message: errors.amount }) %>
+          </div>
+          <div>
+            <label class="label" for="c-ref">شماره پیگیری / مرجع <span class="req" aria-hidden="true">*</span></label>
+            <input id="c-ref" name="reference" class="input mono" dir="ltr" inputmode="numeric" value="<%= input.reference %>" maxlength="50" autocomplete="off" <%- invalid('reference') %> />
+            <%- include('partials/field-error', { id: 'claim-reference', message: errors.reference }) %>
+          </div>
+          <div>
+            <label class="label" for="c-date">تاریخ واریز</label>
+            <input id="c-date" name="paidAt" class="input mono" dir="ltr" value="<%= input.paidAt %>" placeholder="۱۴۰۵/۰۸/۱۴" <%- invalid('paidAt') %> />
+            <%- include('partials/field-error', { id: 'claim-paidAt', message: errors.paidAt }) %>
+          </div>
+          <div>
+            <label class="label" for="c-last4">۴ رقم آخر کارت شما</label>
+            <input id="c-last4" name="cardLast4" class="input mono" dir="ltr" inputmode="numeric" maxlength="4" value="<%= input.cardLast4 %>" autocomplete="off" <%- invalid('cardLast4') %> />
+            <%- include('partials/field-error', { id: 'claim-cardLast4', message: errors.cardLast4 }) %>
+          </div>
+          <div class="sm:col-span-2">
+            <label class="label" for="c-payer">نام واریزکننده</label>
+            <input id="c-payer" name="payer" class="input" value="<%= input.payer %>" maxlength="100" autocomplete="name" />
+          </div>
+        </div>
+        <button type="submit" class="btn-primary w-full"><%- icon('check') %>ثبت اطلاعات واریز</button>
+        <p class="text-[11px] faint text-center">پرداخت شما پس از بررسی و تأیید فروشگاه از مانده حساب کسر می‌شود.</p>
+      </form>
+    <% } %>
+
+    <p class="text-center text-[11px] faint"><%= store.name %><% if (store.phone) { %> · <bdi class="mono"><%= store.phone %></bdi><% } %></p>
+  </div>
+</main>
+<script src="<%= asset('/js/app.js') %>" defer></script>
+</body>
+</html>

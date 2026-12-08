@@ -1,0 +1,23 @@
+<%# فیلتر ماه/سال شمسی — پارامترها: action, period, years, months, allowRecent %>
+<form method="GET" action="<%= action %>" class="card filter-bar mb-3" data-autosubmit aria-label="فیلتر بازه زمانی">
+  <div class="flex items-center gap-2 min-w-0">
+    <span class="stat-ico"><%- icon('calendar-range') %></span>
+    <div class="min-w-0">
+      <div class="text-xs muted">بازه</div>
+      <div class="font-extrabold text-base truncate"><%= period.label %></div>
+    </div>
+  </div>
+  <div class="filter-controls">
+    <label class="sr-only" for="f-year">سال</label>
+    <select id="f-year" name="y" class="input">
+      <% if (allowRecent) { %><option value=""<%= period.kind === 'recent' ? ' selected' : '' %>>۳۰ روز اخیر</option><% } %>
+      <% years.forEach(y => { %><option value="<%= y %>"<%= period.jy === y ? ' selected' : '' %>>سال <%= faDigits(String(y)) %></option><% }) %>
+    </select>
+    <label class="sr-only" for="f-month">ماه</label>
+    <select id="f-month" name="m" class="input"<%= period.kind === 'recent' ? ' disabled' : '' %>>
+      <option value="">کل سال</option>
+      <% months.forEach((name, i) => { %><option value="<%= i + 1 %>"<%= period.jm === i + 1 ? ' selected' : '' %>><%= name %></option><% }) %>
+    </select>
+    <button type="submit" class="btn-secondary js-hide">اعمال</button>
+  </div>
+</form>

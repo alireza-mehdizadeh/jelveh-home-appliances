@@ -1,34 +1,69 @@
 <%- include('../partials/header') %>
 <div class="page-hero">
-  <div><h2><i data-lucide="package" class="ico-lg"></i>کالاها و موجودی</h2><p>مدیریت کالاها، موجودی انبار و قیمت خرید و فروش</p></div>
-  <a href="/products/new" class="btn-primary"><i data-lucide="plus" class="ico-sm"></i>افزودن کالا</a>
+  <div><h1><%- icon('package', 'ico-lg') %>کالاها و موجودی</h1><p>مدیریت کالاها، موجودی انبار و قیمت خرید و فروش</p></div>
+  <a href="/products/new" class="btn-primary"><%- icon('plus', 'ico-sm') %>افزودن کالا</a>
 </div>
 <div class="card">
-  <form action="/products" method="GET" class="flex gap-2 mb-3">
-    <div class="search-wrap"><i data-lucide="search" class="ico"></i><input name="q" value="<%= q %>" class="input" placeholder="جست‌وجو: نام کالا یا تأمین‌کننده..." /></div>
-    <button class="btn-secondary">جست‌وجو</button>
+  <form action="/products" method="GET" class="toolbar" role="search">
+    <div class="search-wrap">
+      <%- icon('search') %>
+      <label for="q" class="sr-only">جست‌وجوی کالا</label>
+      <input id="q" name="q" type="search" value="<%= q %>" class="input" placeholder="جست‌وجو: نام کالا یا تأمین‌کننده..." />
+    </div>
+    <% if (stock) { %><input type="hidden" name="stock" value="<%= stock %>" /><% } %>
+    <button type="submit" class="btn-secondary">جست‌وجو</button>
+    <% if (q || stock) { %><a href="/products" class="btn-ghost"><%- icon('x', 'ico-sm') %>حذف فیلترها</a><% } %>
   </form>
+  <div class="chips mb-3" role="group" aria-label="فیلتر موجودی">
+    <% [['', 'همه کالاها'], ['low', 'کم‌موجودی (' + faNum(lowStockThreshold) + ' یا کمتر)'], ['out', 'ناموجود']].forEach(([val, label]) => {
+         const params = new URLSearchParams(); if (q) params.set('q', q); if (val) params.set('stock', val);
+         const href = '/products' + (params.toString() ? '?' + params : ''); %>
+      <a href="<%= href %>" class="chip<%= stock === val ? ' is-active' : '' %>"<% if (stock === val) { %> aria-current="true"<% } %>><%= label %></a>
+    <% }) %>
+  </div>
   <div class="table-wrap">
     <table class="table">
-      <thead><tr><th>کالا</th><th>موجودی</th><th>محل خرید / تأمین‌کننده</th><th>قیمت خرید</th><th>قیمت فروش</th><th>عملیات</th></tr></thead>
+      <thead><tr><th scope="col">کالا</th><th scope="col">موجودی</th><th scope="col">محل خرید / تأمین‌کننده</th><th scope="col">قیمت خرید</th><th scope="col">قیمت فروش</th><th scope="col"><span class="sr-only">عملیات</span></th></tr></thead>
       <tbody>
-        <% if (products.length === 0) { %><tr><td colspan="6"><div class="empty-state"><div class="empty-ico"><i data-lucide="package-open" class="ico-lg"></i></div><h3>کالایی ثبت نشده است</h3><p>اولین کالا را با قیمت خرید و فروش ثبت کنید تا در فاکتورها استفاده شود.</p></div></td></tr><% } %>
+        <% if (products.length === 0) { %>
+          <tr><td colspan="6">
+            <div class="empty-state">
+              <div class="empty-ico"><%- icon(q || stock ? 'search-x' : 'package-open', 'ico-lg') %></div>
+              <% if (q || stock) { %>
+                <h2>کالایی با این مشخصات یافت نشد</h2><p>عبارت دیگری را جست‌وجو کنید یا فیلترها را حذف کنید.</p>
+              <% } else { %>
+                <h2>کالایی ثبت نشده است</h2><p>اولین کالا را با قیمت خرید و فروش ثبت کنید تا در فاکتورها استفاده شود.</p>
+                <a href="/products/new" class="btn-primary mt-4"><%- icon('plus', 'ico-sm') %>افزودن کالا</a>
+              <% } %>
+            </div>
+          </td></tr>
+        <% } %>
         <% products.forEach(p => { %>
           <tr>
-            <td><b class="trunc block" style="max-width:240px"><%= p.name %></b></td>
-            <td><span class="badge <%= Number(p.stock) <= 5 ? 'badge-red' : 'badge-green' %>"><span class="dot"></span><%= faNum(p.stock) %> عدد</span></td>
-            <td class="muted trunc" style="max-width:180px" title="<%= p.supplier %>"><%= p.supplier || '—' %></td>
-            <td class="muted text-xs whitespace-nowrap mono"><%= faMoney(p.purchasePrice) %></td>
-            <td class="font-bold whitespace-nowrap" style="color:var(--green)"><%= faMoney(p.salePrice) %></td>
+            <td><b class="trunc block" style="max-width:260px" title="<%= p.name %>"><%= p.name %></b></td>
+            <td>
+              <% if (p.stock <= 0) { %><span class="badge badge-red"><span class="dot"></span>ناموجود</span>
+              <% } else if (p.stock <= lowStockThreshold) { %><span class="badge badge-amber"><span class="dot"></span><%= faNum(p.stock) %> عدد</span>
+              <% } else { %><span class="badge"><span class="dot"></span><%= faNum(p.stock) %> عدد</span><% } %>
+            </td>
+            <td class="muted"><span class="trunc block" style="max-width:200px" title="<%= p.supplier %>"><%= p.supplier || '—' %></span></td>
+            <td class="muted text-xs whitespace-nowrap mono"><%= p.purchasePrice ? faMoney(p.purchasePrice) : '—' %></td>
+            <td class="font-bold whitespace-nowrap"><%= faMoney(p.salePrice) %></td>
             <td class="whitespace-nowrap">
-              <a href="/products/<%= p.id %>/edit" class="btn-xs"><i data-lucide="pencil" class="ico-sm"></i>ویرایش</a>
-              <form action="/products/<%= p.id %>?_method=DELETE" method="POST" class="inline" onsubmit="return confirm('حذف شود؟')"><button class="btn-xs-danger"><i data-lucide="trash" class="ico-sm"></i>حذف</button></form>
+              <div class="row-actions">
+                <a href="/products/<%= encodeURIComponent(p.id) %>/edit" class="btn-xs"><%- icon('pencil', 'ico-sm') %>ویرایش</a>
+                <form action="/products/<%= encodeURIComponent(p.id) %>?_method=DELETE" method="POST" data-confirm="کالای «<%= p.name %>» حذف شود؟ فاکتورهای قبلی که این کالا را دارند تغییری نمی‌کنند.">
+                  <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
+                  <button type="submit" class="btn-xs-danger" aria-label="حذف <%= p.name %>"><%- icon('trash-2', 'ico-sm') %>حذف</button>
+                </form>
+              </div>
             </td>
           </tr>
         <% }) %>
       </tbody>
     </table>
   </div>
-  <p class="text-[11px] faint mt-3 flex items-center gap-1.5"><i data-lucide="info" class="ico-sm"></i>قیمت خرید فقط در این بخش (مدیریت داخلی) نمایش داده می‌شود و هرگز در فاکتور مشتری چاپ نمی‌شود.</p>
+  <%- include('../partials/pagination') %>
+  <p class="text-[11px] faint mt-3 flex items-center gap-1.5"><%- icon('info', 'ico-sm') %>قیمت خرید فقط در این بخش (مدیریت داخلی) نمایش داده می‌شود و هرگز در فاکتور مشتری چاپ نمی‌شود.</p>
 </div>
 <%- include('../partials/footer') %>

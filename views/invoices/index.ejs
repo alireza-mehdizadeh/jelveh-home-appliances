@@ -1,32 +1,67 @@
 <%- include('../partials/header') %>
 <div class="page-hero">
-  <div><h2><i data-lucide="scroll-text" class="ico-lg"></i>فاکتورها</h2><p>سوابق فروش — حذف فاکتور، موجودی کالاها را به انبار برمی‌گرداند</p></div>
-  <a href="/invoices/new" class="btn-primary"><i data-lucide="plus" class="ico-sm"></i>صدور فاکتور جدید</a>
+  <div><h1><%- icon('scroll-text', 'ico-lg') %>فاکتورها</h1><p>سوابق فروش — حذف فاکتور، موجودی کالاهایش را به انبار برمی‌گرداند</p></div>
+  <a href="/invoices/new" class="btn-primary"><%- icon('plus', 'ico-sm') %>صدور فاکتور جدید</a>
 </div>
 <div class="card">
+  <form action="/invoices" method="GET" class="toolbar mb-3" role="search">
+    <div class="search-wrap">
+      <%- icon('search') %>
+      <label for="q" class="sr-only">جست‌وجوی فاکتور</label>
+      <input id="q" name="q" type="search" value="<%= q %>" class="input" placeholder="جست‌وجو: شماره فاکتور، نام یا موبایل مشتری..." />
+    </div>
+    <button type="submit" class="btn-secondary">جست‌وجو</button>
+    <% if (q) { %><a href="/invoices" class="btn-ghost"><%- icon('x', 'ico-sm') %>پاک کردن</a><% } %>
+  </form>
   <div class="table-wrap">
     <table class="table">
-      <thead><tr><th>شماره</th><th>مشتری</th><th>تماس</th><th>اقلام</th><th>تخفیف</th><th>جمع کل</th><th>نحوه فروش</th><th>تاریخ</th><th>عملیات</th></tr></thead>
+      <thead><tr><th scope="col">شماره</th><th scope="col">مشتری</th><th scope="col">اقلام</th><th scope="col">تخفیف</th><th scope="col">جمع کل</th><th scope="col">نحوه فروش</th><th scope="col">تاریخ</th><th scope="col"><span class="sr-only">عملیات</span></th></tr></thead>
       <tbody>
-        <% if (invoices.length === 0) { %><tr><td colspan="9"><div class="empty-state"><div class="empty-ico"><i data-lucide="scroll-text" class="ico-lg"></i></div><h3>هنوز فاکتوری ثبت نشده است</h3><p>اولین فاکتور فروش را صادر کنید؛ موجودی به‌صورت خودکار کسر می‌شود.</p></div></td></tr><% } %>
+        <% if (invoices.length === 0) { %>
+          <tr><td colspan="8">
+            <div class="empty-state">
+              <div class="empty-ico"><%- icon(q ? 'search-x' : 'scroll-text', 'ico-lg') %></div>
+              <% if (q) { %>
+                <h2>فاکتوری با این مشخصات یافت نشد</h2><p>شماره فاکتور، نام یا شماره موبایل دیگری را امتحان کنید.</p>
+              <% } else { %>
+                <h2>هنوز فاکتوری ثبت نشده است</h2><p>اولین فاکتور فروش را صادر کنید؛ موجودی به‌صورت خودکار کسر می‌شود.</p>
+                <a href="/invoices/new" class="btn-primary mt-4"><%- icon('plus', 'ico-sm') %>صدور فاکتور</a>
+              <% } %>
+            </div>
+          </td></tr>
+        <% } %>
         <% invoices.forEach(inv => { %>
           <tr>
-            <td class="font-bold whitespace-nowrap">#<%= faNum(inv.number) %></td>
-            <td class="font-semibold whitespace-nowrap"><%= inv.customer.name %></td>
-            <td dir="ltr" class="mono text-xs whitespace-nowrap"><%= inv.customer.phone %></td>
-            <td class="whitespace-nowrap muted"><%= faNum(inv.items.length) %> قلم</td>
-            <td class="whitespace-nowrap"><% if (inv.discount > 0) { %><span class="badge badge-amber"><i data-lucide="badge-percent" class="ico-sm"></i><%= faMoney(inv.discount) %></span><% } else { %><span class="faint">—</span><% } %></td>
-            <td class="font-bold whitespace-nowrap" style="color:var(--green)"><%= faMoney(inv.total) %></td>
-            <td><span class="badge <%= inv.payment === 'نقدی' ? 'badge-green' : 'badge-blue' %>"><span class="dot"></span><%= inv.payment || 'نقدی' %></span></td>
+            <td class="font-bold whitespace-nowrap"><a href="/invoices/<%= encodeURIComponent(inv.id) %>" class="link">#<%= faId(inv.number) %></a></td>
+            <td>
+              <span class="font-semibold trunc block" style="max-width:180px" title="<%= inv.customer.name %>"><%= inv.customer.name %></span>
+              <span dir="ltr" class="mono text-[11px] faint block text-right"><%= inv.customer.phone %></span>
+            </td>
+            <td class="whitespace-nowrap muted"><%= faNum(inv.itemCount) %> قلم</td>
+            <td class="whitespace-nowrap"><% if (inv.discount > 0) { %><span class="badge badge-amber"><%= faMoney(inv.discount) %></span><% } else { %><span class="faint">—</span><% } %></td>
+            <td class="font-bold whitespace-nowrap"><%= faMoney(inv.total) %></td>
+            <td class="whitespace-nowrap">
+              <span class="badge <%= inv.payment === 'نقدی' ? '' : 'badge-blue' %>"><span class="dot"></span><%= inv.payment %></span>
+              <% if (inv.payment === 'غیرنقدی' && inv.paid !== null) { const rem = Math.max(0, inv.total - inv.paid); %>
+                <a href="/invoices/<%= encodeURIComponent(inv.id) %>#payments" class="block text-[11px] mt-1 <%= rem > 0 ? 'text-warn' : 'faint' %>"><%= rem > 0 ? 'مانده ' + faNum(rem) + ' ت' : 'تسویه‌شده' %></a>
+              <% } %>
+            </td>
             <td class="text-xs muted whitespace-nowrap"><%= faDate(inv.createdAt) %></td>
             <td class="whitespace-nowrap">
-              <a href="/invoices/<%= inv.id %>" class="btn-xs-primary"><i data-lucide="printer" class="ico-sm"></i>مشاهده / چاپ</a>
-              <form action="/invoices/<%= inv.id %>?_method=DELETE" method="POST" class="inline" onsubmit="return confirm('فاکتور حذف و موجودی برگردد؟')"><button class="btn-xs-danger"><i data-lucide="trash" class="ico-sm"></i>حذف</button></form>
+              <div class="row-actions">
+                <a href="/invoices/<%= encodeURIComponent(inv.id) %>" class="btn-xs"><%- icon('eye', 'ico-sm') %>مشاهده</a>
+                <a href="/invoices/<%= encodeURIComponent(inv.id) %>/print" class="btn-xs" target="_blank" rel="noopener"><%- icon('printer', 'ico-sm') %>چاپ</a>
+                <form action="/invoices/<%= encodeURIComponent(inv.id) %>?_method=DELETE" method="POST" data-confirm="فاکتور شماره <%= faId(inv.number) %> (<%= inv.customer.name %>) حذف شود؟ موجودی کالاهای آن به انبار برمی‌گردد. این کار قابل بازگشت نیست.">
+                  <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
+                  <button type="submit" class="btn-xs-danger" aria-label="حذف فاکتور <%= faId(inv.number) %>"><%- icon('trash-2', 'ico-sm') %>حذف</button>
+                </form>
+              </div>
             </td>
           </tr>
         <% }) %>
       </tbody>
     </table>
   </div>
+  <%- include('../partials/pagination') %>
 </div>
 <%- include('../partials/footer') %>

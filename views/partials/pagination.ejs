@@ -1,0 +1,16 @@
+<% if (pagination.total > 0) { %>
+<div class="pager no-print">
+  <p class="text-[11px] faint" role="status">نمایش <%= faNum(pagination.from) %> تا <%= faNum(pagination.to) %> از <%= faNum(pagination.total) %> مورد</p>
+  <% if (pagination.pages > 1) { %>
+  <nav aria-label="صفحه‌بندی" class="flex items-center gap-1">
+    <% if (pagination.prev) { %><a class="pager-btn" href="<%= pagination.prev %>" rel="prev" aria-label="صفحه قبل"><%- icon('chevron-right', 'ico-sm') %></a><% } else { %><span class="pager-btn is-disabled" aria-hidden="true"><%- icon('chevron-right', 'ico-sm') %></span><% } %>
+    <% pagination.items.forEach(it => { %>
+      <% if (it.gap) { %><span class="pager-gap" aria-hidden="true">…</span>
+      <% } else if (it.current) { %><span class="pager-btn is-current" aria-current="page"><%= faNum(it.n) %></span>
+      <% } else { %><a class="pager-btn" href="<%= it.url %>" aria-label="صفحه <%= faNum(it.n) %>"><%= faNum(it.n) %></a><% } %>
+    <% }) %>
+    <% if (pagination.next) { %><a class="pager-btn" href="<%= pagination.next %>" rel="next" aria-label="صفحه بعد"><%- icon('chevron-left', 'ico-sm') %></a><% } else { %><span class="pager-btn is-disabled" aria-hidden="true"><%- icon('chevron-left', 'ico-sm') %></span><% } %>
+  </nav>
+  <% } %>
+</div>
+<% } %>

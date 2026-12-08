@@ -1,0 +1,95 @@
+<%- include('../partials/header') %>
+<div class="page-hero">
+  <div><h1><%- icon('hand-coins', 'ico-lg') %>اقساط و مطالبات</h1><p>فاکتورهای غیرنقدی، پرداخت‌ها، مانده حساب‌ها و یادآوری پیامکی</p></div>
+</div>
+
+<section class="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-3" aria-label="خلاصه مطالبات">
+  <div class="card stat">
+    <span class="stat-ico"><%- icon('hand-coins') %></span>
+    <div><div class="stat-lbl">جمع مانده اقساط (تومان)</div><div class="stat-num" style="color:var(--amber)"><%= faNum(summary.outstanding) %></div></div>
+  </div>
+  <a class="card stat stat-link" href="/installments?status=open">
+    <span class="stat-ico"><%- icon('receipt') %></span>
+    <div><div class="stat-lbl">حساب‌های باز</div><div class="stat-num"><%= faNum(summary.openCount) %> <small>فاکتور</small></div></div>
+  </a>
+  <a class="card stat stat-link" href="/installments?status=pending">
+    <span class="stat-ico"><%- icon('hourglass') %></span>
+    <div><div class="stat-lbl">واریز در انتظار تأیید</div><div class="stat-num"<%- summary.pendingCount ? ' style="color:var(--amber)"' : '' %>><%= faNum(summary.pendingCount) %></div></div>
+  </a>
+</section>
+
+<% if (!smsStatus.live) { %>
+  <div class="alert alert-warn mb-3"><%- icon('flask-conical') %><span>پیامک در حالت آزمایشی است و برای مشتری ارسال نمی‌شود. <a href="/settings#sms" class="underline font-bold">تنظیمات پیامک</a></span></div>
+<% } %>
+
+<div class="card">
+  <form action="/installments" method="GET" class="toolbar" role="search">
+    <input type="hidden" name="status" value="<%= status %>" />
+    <div class="search-wrap">
+      <%- icon('search') %>
+      <label for="q" class="sr-only">جست‌وجو</label>
+      <input id="q" name="q" type="search" value="<%= q %>" class="input" placeholder="جست‌وجو: شماره فاکتور، نام یا موبایل مشتری..." />
+    </div>
+    <button type="submit" class="btn-secondary">جست‌وجو</button>
+    <% if (q) { %><a href="/installments?status=<%= status %>" class="btn-ghost"><%- icon('x', 'ico-sm') %>پاک کردن</a><% } %>
+  </form>
+  <div class="chips mb-3" role="group" aria-label="وضعیت حساب">
+    <% [['open', 'باز (مانده‌دار)'], ['pending', 'واریز در انتظار تأیید'], ['settled', 'تسویه‌شده'], ['all', 'همه']].forEach(([val, label]) => {
+         const params = new URLSearchParams({ status: val }); if (q) params.set('q', q); %>
+      <a href="/installments?<%= params %>" class="chip<%= status === val ? ' is-active' : '' %>"<% if (status === val) { %> aria-current="true"<% } %>><%= label %></a>
+    <% }) %>
+  </div>
+
+  <form action="/installments/remind" method="POST" id="remindForm" data-confirm="برای فاکتورهای انتخاب‌شده پیامک یادآوری مانده حساب ارسال شود؟ (مواردی که در ۲۴ ساعت گذشته یادآوری شده‌اند رد می‌شوند)" data-confirm-ok="ارسال پیامک">
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
+    <input type="hidden" name="back" value="<%= currentPath %>?status=<%= status %><%= q ? '&q=' + encodeURIComponent(q) : '' %>" />
+    <div class="table-wrap">
+      <table class="table">
+        <thead><tr>
+          <th scope="col" class="w-8"><input type="checkbox" class="chk" data-check-all="ids" aria-label="انتخاب همه" /></th>
+          <th scope="col">فاکتور</th><th scope="col">مشتری</th><th scope="col">جمع فاکتور</th><th scope="col">پرداخت‌شده</th><th scope="col">مانده</th><th scope="col">آخرین پرداخت</th><th scope="col">آخرین یادآوری</th><th scope="col"><span class="sr-only">عملیات</span></th>
+        </tr></thead>
+        <tbody>
+          <% if (rows.length === 0) { %>
+            <tr><td colspan="9">
+              <div class="empty-state">
+                <div class="empty-ico"><%- icon(q ? 'search-x' : 'circle-check-big', 'ico-lg') %></div>
+                <h2><%= q ? 'موردی یافت نشد' : status === 'open' ? 'حساب باز اقساطی وجود ندارد' : status === 'pending' ? 'واریزی در انتظار تأیید نیست' : 'موردی وجود ندارد' %></h2>
+                <p>فاکتورهایی که با نحوه فروش «غیرنقدی» صادر شوند اینجا نمایش داده می‌شوند.</p>
+              </div>
+            </td></tr>
+          <% } %>
+          <% rows.forEach(r => { const pct = r.total ? Math.min(100, Math.round(r.paid / r.total * 100)) : 100; %>
+            <tr>
+              <td><% if (r.remaining > 0) { %><input type="checkbox" class="chk" name="ids" value="<%= r.id %>" aria-label="انتخاب فاکتور <%= faId(r.number) %>" /><% } %></td>
+              <td class="whitespace-nowrap"><a href="/invoices/<%= encodeURIComponent(r.id) %>#payments" class="link font-bold">#<%= faId(r.number) %></a><div class="text-[11px] faint"><%= faDateOnly(r.createdAt) %></div><% if (r.pendingCount) { %><a href="/invoices/<%= encodeURIComponent(r.id) %>#payments" class="badge badge-amber !text-[10px] mt-1"><%- icon('hourglass', 'ico-sm') %><%= faNum(r.pendingCount) %> واریز در انتظار</a><% } %></td>
+              <td>
+                <span class="font-semibold trunc block" style="max-width:170px" title="<%= r.customerName %>"><%= r.customerName %></span>
+                <span dir="ltr" class="mono text-[11px] faint block text-right"><%= r.customerPhone %></span>
+              </td>
+              <td class="whitespace-nowrap mono"><%= faNum(r.total) %></td>
+              <td class="whitespace-nowrap">
+                <span class="mono"><%= faNum(r.paid) %></span>
+                <div class="progress" role="img" aria-label="<%= faNum(pct) %> درصد پرداخت شده"><span style="width:<%= pct %>%"></span></div>
+              </td>
+              <td class="whitespace-nowrap font-bold mono" style="color:<%= r.remaining > 0 ? 'var(--amber)' : 'var(--green)' %>"><%= r.remaining > 0 ? faNum(r.remaining) : 'تسویه' %></td>
+              <td class="whitespace-nowrap text-xs muted"><%= r.lastPaidAt ? faDateOnly(r.lastPaidAt) : '—' %></td>
+              <td class="whitespace-nowrap text-xs muted"><%= r.lastRemindedAt ? faDate(r.lastRemindedAt) : '—' %></td>
+              <td class="whitespace-nowrap">
+                <a href="/invoices/<%= encodeURIComponent(r.id) %>#payments" class="btn-xs"><%- icon('circle-dollar-sign', 'ico-sm') %>ثبت پرداخت</a>
+              </td>
+            </tr>
+          <% }) %>
+        </tbody>
+      </table>
+    </div>
+    <% if (rows.some(r => r.remaining > 0)) { %>
+      <div class="flex flex-wrap items-center gap-2 mt-3">
+        <button type="submit" class="btn-secondary" data-requires-checked="ids" disabled><%- icon('send', 'ico-sm') %>ارسال پیامک یادآوری برای انتخاب‌شده‌ها</button>
+        <span class="text-[11px] faint" data-checked-count="ids" aria-live="polite"></span>
+      </div>
+    <% } %>
+  </form>
+  <%- include('../partials/pagination') %>
+</div>
+<%- include('../partials/footer') %>

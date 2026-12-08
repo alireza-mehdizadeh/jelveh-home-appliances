@@ -1,0 +1,7 @@
+/* ورودی بیلد CSS: npm run build:css  →  public/css/app.css
+ * ترتیب لایه‌ها: base → components → استایل‌های اختصاصی → utilities (تا کلاس‌های utility بر کامپوننت‌ها غلبه کنند) */
+@import 'tailwindcss/base';
+@import 'tailwindcss/components';
+@import './fonts.css';
+@import './app.css';
+@import 'tailwindcss/utilities';

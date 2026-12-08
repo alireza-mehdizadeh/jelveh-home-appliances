@@ -1,0 +1,125 @@
+<%- include('partials/header') %>
+<%
+  const hasErrors = Object.keys(errors).length > 0;
+  const val = k => (values[k] === undefined || values[k] === null ? '' : values[k]);
+  const invalid = k => errors[k] ? `aria-invalid="true" aria-describedby="${k}-error"` : '';
+  const err = k => include('partials/field-error', { id: k, message: errors[k] });
+%>
+<div class="page-hero">
+  <div><h1><%- icon('settings', 'ico-lg') %>تنظیمات</h1><p>اطلاعات فروشگاه، متن پایین فاکتور، کارت بانکی برای لینک پرداخت و متن پیامک‌ها</p></div>
+</div>
+
+<% if (hasErrors) { %>
+  <div class="alert alert-error mb-3" role="alert"><%- icon('circle-alert') %><span>برخی مقادیر معتبر نیستند؛ موارد مشخص‌شده را اصلاح کنید.</span></div>
+<% } %>
+
+<form action="/settings" method="POST" class="grid grid-cols-1 lg:grid-cols-2 gap-3 items-start" novalidate>
+  <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
+
+  <section class="card space-y-4" aria-labelledby="st-store">
+    <h2 class="card-title" id="st-store"><%- icon('store') %>اطلاعات فروشگاه</h2>
+    <p class="card-sub !-mt-2">در سربرگ فاکتور، صفحه پرداخت و پیامک‌ها نمایش داده می‌شود.</p>
+    <div>
+      <label class="label" for="storeName">نام فروشگاه <span class="req" aria-hidden="true">*</span></label>
+      <input id="storeName" name="storeName" class="input" value="<%= val('storeName') %>" maxlength="120" required <%- invalid('storeName') %> />
+      <%- err('storeName') %>
+    </div>
+    <div>
+      <label class="label" for="storePhone">شماره تماس</label>
+      <input id="storePhone" name="storePhone" class="input mono" dir="ltr" value="<%= val('storePhone') %>" maxlength="60" <%- invalid('storePhone') %> />
+      <%- err('storePhone') %>
+    </div>
+    <div>
+      <label class="label" for="storeAddress">نشانی</label>
+      <textarea id="storeAddress" name="storeAddress" class="input" rows="2" maxlength="300" <%- invalid('storeAddress') %>><%= val('storeAddress') %></textarea>
+      <%- err('storeAddress') %>
+    </div>
+    <div>
+      <label class="label" for="invoiceFooter">متن پایین فاکتور</label>
+      <textarea id="invoiceFooter" name="invoiceFooter" class="input" rows="3" maxlength="500" <%- invalid('invoiceFooter') %>><%= val('invoiceFooter') %></textarea>
+      <%- err('invoiceFooter') %>
+      <p class="hint"><%- icon('info', 'ico-sm') %><span>زیر صورتحساب رسمی چاپ می‌شود؛ مثلاً شرایط گارانتی، ساعات کاری یا شماره حساب. خالی بگذارید تا چیزی چاپ نشود.</span></p>
+    </div>
+  </section>
+
+  <section class="card space-y-4" aria-labelledby="st-card">
+    <h2 class="card-title" id="st-card"><%- icon('credit-card') %>کارت بانکی (لینک پرداخت اقساط)</h2>
+    <p class="card-sub !-mt-2">مشتری در صفحه لینک پرداخت این اطلاعات را می‌بیند، کارت به کارت می‌کند و شماره پیگیری را اعلام می‌کند؛ شما واریز را تأیید می‌کنید.</p>
+    <div>
+      <label class="label" for="cardNumber">شماره کارت (۱۶ رقم)</label>
+      <input id="cardNumber" name="cardNumber" class="input mono" dir="ltr" inputmode="numeric" value="<%= val('cardNumber') %>" maxlength="24" placeholder="6037 9900 0000 0000" autocomplete="off" <%- invalid('cardNumber') %> />
+      <%- err('cardNumber') %>
+    </div>
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+      <div>
+        <label class="label" for="cardHolder">به نام</label>
+        <input id="cardHolder" name="cardHolder" class="input" value="<%= val('cardHolder') %>" maxlength="100" <%- invalid('cardHolder') %> />
+        <%- err('cardHolder') %>
+      </div>
+      <div>
+        <label class="label" for="bankName">بانک</label>
+        <input id="bankName" name="bankName" class="input" value="<%= val('bankName') %>" maxlength="60" placeholder="مثلاً بانک ملی" <%- invalid('bankName') %> />
+        <%- err('bankName') %>
+      </div>
+    </div>
+    <div>
+      <label class="label" for="sheba">شماره شبا (اختیاری)</label>
+      <input id="sheba" name="sheba" class="input mono" dir="ltr" value="<%= val('sheba') %>" maxlength="34" placeholder="IR00 0000 0000 0000 0000 0000 00" autocomplete="off" <%- invalid('sheba') %> />
+      <%- err('sheba') %>
+    </div>
+    <% if (urlWarning) { %>
+      <div class="alert alert-warn"><%- icon('triangle-alert') %><span><%= urlWarning %> نمونه لینک فعلی: <bdi class="mono"><%= examplePayUrl %></bdi></span></div>
+    <% } %>
+  </section>
+
+  <section class="card space-y-4 lg:col-span-2" aria-labelledby="sms">
+    <h2 class="card-title" id="sms"><%- icon('message-square-text') %>پیامک اقساط (SMS.ir)</h2>
+    <div class="sms-status <%= smsStatus.live ? 'is-live' : 'is-log' %>">
+      <%- icon(smsStatus.live ? 'circle-check' : 'flask-conical') %>
+      <div>
+        <% if (smsStatus.live) { %>
+          <b>اتصال به SMS.ir فعال است</b>
+          <div class="text-xs muted mt-0.5">
+            <% if (smsStatus.mode === 'template') { %>ارسال با قالب (verify) — قالب یادآوری <bdi class="mono"><%= smsStatus.reminderTemplateId %></bdi>، قالب رسید <bdi class="mono"><%= smsStatus.receiptTemplateId || '—' %></bdi>
+            <% } else if (smsStatus.mode === 'text') { %>ارسال متن آزاد از خط <bdi class="mono"><%= smsStatus.lineNumber %></bdi> با متن‌های زیر
+            <% } else { %><span class="text-warn">شماره خط یا شناسه قالب تنظیم نشده است.</span><% } %>
+          </div>
+        <% } else { %>
+          <b>حالت آزمایشی: پیامک‌ها ارسال نمی‌شوند</b>
+          <div class="text-xs muted mt-0.5">متن پیامک‌ها فقط در لاگ ثبت می‌شود. برای ارسال واقعی، <code dir="ltr">SMSIR_API_KEY</code> و <code dir="ltr">SMSIR_LINE_NUMBER</code> را در فایل <code dir="ltr">.env</code> تنظیم و سرور را ری‌استارت کنید.</div>
+        <% } %>
+      </div>
+    </div>
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-3">
+      <div>
+        <label class="label" for="smsReminderText">متن پیامک یادآوری مانده حساب</label>
+        <textarea id="smsReminderText" name="smsReminderText" class="input" rows="4" maxlength="500" <%- invalid('smsReminderText') %>><%= val('smsReminderText') %></textarea>
+        <%- err('smsReminderText') %>
+      </div>
+      <div>
+        <label class="label" for="smsReceiptText">متن پیامک رسید پرداخت</label>
+        <textarea id="smsReceiptText" name="smsReceiptText" class="input" rows="4" maxlength="500" <%- invalid('smsReceiptText') %>><%= val('smsReceiptText') %></textarea>
+        <%- err('smsReceiptText') %>
+      </div>
+    </div>
+    <p class="hint"><%- icon('info', 'ico-sm') %><span>
+      متغیرها: <code>{name}</code> نام مشتری، <code>{invoice}</code> شماره فاکتور، <code>{amount}</code> مبلغ (مانده یا پرداختی)، <code>{remaining}</code> مانده، <code>{store}</code> نام فروشگاه، <code>{link}</code> لینک پرداخت.
+      در حالت «قالب» SMS.ir، متن در پنل SMS.ir تعریف می‌شود با پارامترهای <code dir="ltr">#NAME# #INVOICE# #AMOUNT# #REMAINING# #STORE# #TOKEN#</code> (لینک: <bdi class="mono">…/p/#TOKEN#</bdi>).
+    </span></p>
+  </section>
+
+  <div class="lg:col-span-2 flex gap-2">
+    <button type="submit" class="btn-primary flex-1 sm:flex-none sm:min-w-[14rem]"><%- icon('check') %>ذخیره تنظیمات</button>
+  </div>
+</form>
+
+<form action="/settings/sms-test" method="POST" class="card mt-3 flex flex-wrap items-end gap-2" aria-labelledby="sms-test-title">
+  <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
+  <div class="flex-1 min-w-[14rem]">
+    <label class="label" id="sms-test-title" for="testPhone">ارسال پیامک آزمایشی به</label>
+    <input id="testPhone" name="phone" type="tel" inputmode="tel" class="input mono" dir="ltr" placeholder="09121234567" />
+  </div>
+  <button type="submit" class="btn-secondary"><%- icon('send', 'ico-sm') %>ارسال آزمایشی</button>
+</form>
+
+<%- include('partials/footer') %>

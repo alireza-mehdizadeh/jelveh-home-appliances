@@ -1,40 +1,71 @@
 <!DOCTYPE html>
 <html lang="fa" dir="rtl">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ورود به سیستم | <%= store.name %></title>
-  <script src="https://cdn.tailwindcss.com"></script>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
-  <script src="/js/lucide.min.js"></script>
-  <link rel="stylesheet" href="/css/style.css" />
+<%- include('partials/head') %>
 </head>
-<body class="login-bg min-h-screen" style="font-family:'Vazirmatn',Tahoma,sans-serif">
-<div class="min-h-screen flex items-center justify-center p-4">
-  <div class="w-full max-w-sm card !p-7" style="box-shadow:0 20px 60px rgba(0,0,0,.5)">
+<body class="login-bg min-h-screen">
+<%
+  const mmss = s => faDigits(String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'));
+  const describedBy = ids => ids.filter(Boolean).join(' ');
+%>
+<main class="min-h-screen flex items-center justify-center p-4">
+  <div class="w-full max-w-sm card !p-7 login-card">
     <div class="text-center mb-6">
-      <div class="brand-badge w-14 h-14 mx-auto rounded-2xl flex items-center justify-center text-2xl font-extrabold text-white mb-3">ج</div>
-      <h1 class="font-extrabold text-lg"><%= store.name %></h1>
+      <div class="brand-badge w-14 h-14 mx-auto rounded-2xl flex items-center justify-center text-2xl font-extrabold mb-3" aria-hidden="true">ج</div>
+      <h1 class="brand-name font-extrabold text-lg"><%= store.name %></h1>
       <p class="text-xs muted mt-1">ورود به پنل مدیریت فروشگاه</p>
     </div>
-    <% if (typeof error !== 'undefined' && error) { %>
-      <div class="mb-4 alert alert-error"><i data-lucide="circle-alert" class="ico"></i><span><%= error %></span></div>
+    <% if (error) { %>
+      <div class="mb-4 alert alert-error" role="alert" id="login-error"><%- icon('circle-alert') %><span><%= error %></span></div>
     <% } %>
-    <form action="/login" method="POST" class="space-y-3">
-      <div>
-        <label class="label">نام کاربری</label>
-        <div class="login-field"><i data-lucide="user" class="ico"></i><input name="username" class="input" placeholder="نام کاربری" required autofocus autocomplete="username" /></div>
+
+    <% if (step === 'phone') { %>
+      <form action="/login" method="POST" class="space-y-3">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
+        <div>
+          <label class="label" for="phone">شماره موبایل</label>
+          <div class="login-field"><%- icon('smartphone') %><input id="phone" name="phone" type="tel" inputmode="numeric" class="input" value="<%= phone %>" required maxlength="20" autocomplete="tel" placeholder="۰۹۱۲۱۲۳۴۵۶۷" dir="ltr" autofocus aria-describedby="<%= describedBy([error && 'login-error', 'phone-help']) %>" /></div>
+          <p id="phone-help" class="text-[11px] faint mt-1.5">کد ورود یک‌بارمصرف به این شماره پیامک می‌شود.</p>
+        </div>
+        <button type="submit" class="btn-primary w-full !py-2.5"><%- icon('message-square-text') %>دریافت کد ورود</button>
+      </form>
+    <% } else { %>
+      <p class="text-sm text-center mb-4 leading-7" id="otp-sent">
+        کد <%= faNum(codeLength) %> رقمی به شماره <bdi dir="ltr" class="font-bold whitespace-nowrap" style="color:var(--txt)"><%= faDigits(phone) %></bdi> پیامک شد.
+      </p>
+      <form action="/login/verify" method="POST" class="space-y-3">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
+        <div>
+          <label class="label" for="code">کد تأیید</label>
+          <input id="code" name="code" class="input otp-input" required inputmode="numeric" autocomplete="one-time-code" pattern="[0-9۰-۹٠-٩]{<%= codeLength %>}" dir="ltr" autofocus data-otp="<%= codeLength %>" aria-describedby="<%= describedBy([error && 'login-error', 'otp-sent', 'otp-timer']) %>" />
+          <p id="otp-timer" class="text-[11px] faint mt-1.5 text-center">
+            <% if (expiresIn > 0) { %>
+              اعتبار کد: <span dir="ltr" class="mono" data-countdown="<%= expiresIn %>" data-countdown-done="منقضی شد — کد جدید بگیرید"><%= mmss(expiresIn) %></span>
+            <% } else { %>
+              کد منقضی شده است؛ کد جدید بگیرید.
+            <% } %>
+          </p>
+        </div>
+        <button type="submit" class="btn-primary w-full !py-2.5"><%- icon('log-in') %>ورود به سیستم</button>
+      </form>
+      <div class="otp-actions">
+        <form action="/login/change" method="POST">
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
+          <button type="submit" class="btn-ghost !text-xs"><%- icon('pencil', 'ico-sm') %>ویرایش شماره</button>
+        </form>
+        <form action="/login/resend" method="POST">
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
+          <button type="submit" class="btn-ghost !text-xs" <% if (resendIn > 0) { %>disabled data-countdown="<%= resendIn %>"<% } %>>
+            <%- icon('rotate-cw', 'ico-sm') %>ارسال دوباره<% if (resendIn > 0) { %> <span class="mono" dir="ltr" data-countdown-label><%= mmss(resendIn) %></span><% } %>
+          </button>
+        </form>
       </div>
-      <div>
-        <label class="label">رمز عبور</label>
-        <div class="login-field"><i data-lucide="lock" class="ico"></i><input name="password" type="password" class="input" placeholder="رمز عبور" required autocomplete="current-password" /></div>
-      </div>
-      <button class="btn-primary w-full !py-2.5"><i data-lucide="log-out" class="ico"></i>ورود به سیستم</button>
-    </form>
-    <p class="text-[10px] text-center mt-5 faint">نام کاربری و رمز عبور از فایل <code dir="ltr">.env</code> خوانده می‌شود.</p>
+      <% if (smsTestMode) { %>
+        <p class="text-[11px] faint text-center mt-4">پیامک در حالت آزمایشی است: کد در لاگ سرور چاپ می‌شود.</p>
+      <% } %>
+    <% } %>
   </div>
-</div>
-<script>if (window.lucide) lucide.createIcons();</script>
+</main>
+<script src="<%= asset('/js/app.js') %>" defer></script>
 </body>
 </html>
